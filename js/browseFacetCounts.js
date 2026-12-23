@@ -1,3 +1,6 @@
+import { transmissionMatchesCategory } from "./transmission.js";
+import { DRIVE_TYPE_VALUES, mergeDriveTypeValues, matchesDriveType } from "./driveType.js";
+
 const clean = value => String(value ?? "").trim();
 const list = value => Array.isArray(value) ? value.map(clean).filter(Boolean) : clean(value).split(",").map(clean).filter(Boolean);
 const has = (actual, expected) => clean(actual).toLocaleLowerCase().includes(clean(expected).toLocaleLowerCase());
@@ -10,7 +13,7 @@ const FACETS = {
   body: { field: "body_type", control: "body", match: "contains", multi: true },
   fuel: { field: "fuel_type", control: "fuel", match: "fuel" },
   trans: { field: "transmission", control: "trans", match: "contains" },
-  drive: { field: "drive_type", control: "drive", match: "contains" },
+  drive: { field: "drive_type", control: "drive", match: "drive" },
   motorcycleType: { field: "motorcycle_type", control: "motorcycleType", match: "contains" },
   condition: { field: "condition", control: "condition", match: "condition" },
   seller: { field: "seller_type", control: "seller", match: "contains" },
@@ -25,6 +28,8 @@ const FACETS = {
 
 function matchesValue(row, facet, value) {
   const actual = row[facet.field];
+  if(facet.field === "transmission") return transmissionMatchesCategory(actual, value);
+  if(facet.match === "drive") return matchesDriveType(actual, value);
   if (facet.match === "exact") return equal(actual, value);
   if (facet.match === "contains") return has(actual, value);
   if (facet.match === "fuel") {
@@ -73,7 +78,7 @@ function matchesOtherFilters(row, filters, excludedType) {
   }
   if (filters.q && filters.q.length >= 2 && !filters.make && !filters.model) {
     const q = clean(filters.q);
-    if (![row.make,row.model,row.title,row.description,row.body_type,row.fuel_type].some(v=>has(v,q))) return false;
+    if (![row.make,row.model,row.title,row.description,row.body_type,row.fuel_type,row.transmission].some(v=>has(v,q))) return false;
   }
   if (filters.variant && !has(row.variant, filters.variant)) return false;
   if (filters.owners && !(filters.owners === "3" ? Number(row.owners) >= 3 : Number(row.owners) === Number(filters.owners))) return false;
@@ -175,7 +180,11 @@ export function getBrowseFacetCounts(inventory, filters, type, candidateValues) 
   if (!facet) return {};
   const activeInventory = (inventory || []).filter(row => clean(row.status).toLowerCase() === "active");
   const base = activeInventory.filter(row => matchesOtherFilters(row, filters || {}, type));
-  const candidates = candidateValues || [...new Set(activeInventory.map(row => clean(row[facet.field])).filter(Boolean))];
+  const candidates = candidateValues || (type === "trans"
+    ? ["Automatic", "Manual"]
+    : type === "drive"
+      ? mergeDriveTypeValues(DRIVE_TYPE_VALUES, activeInventory.map(row => clean(row[facet.field])).filter(Boolean))
+      : [...new Set(activeInventory.map(row => clean(row[facet.field])).filter(Boolean))]);
   const counts = {};
   for (const candidate of candidates) counts[candidate] = base.filter(row => matchesValue(row, facet, candidate)).length;
   return counts;

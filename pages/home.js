@@ -24,8 +24,8 @@ setTimeout(init, 0);
 return `
 
 <div class="
+home-page-shell
 space-y-1
-overflow-x-hidden
 bg-gradient-to-b
 from-white
 via-[#f8fafc]
@@ -48,6 +48,42 @@ to-white
 #recommended,
 #featuredShowcase{ min-width:0; }
 #recommended{ width:100% !important; }
+.home-page-shell{ overflow-x:clip; }
+
+/* Let autocomplete escape the hero/search surfaces and paint over the
+   following homepage sections. The suggestion list itself owns scrolling. */
+.home-hero-section{
+  overflow:visible !important;
+  position:relative !important;
+  z-index:80 !important;
+}
+.home-search-wrap{
+  position:relative !important;
+  z-index:81 !important;
+}
+.home-search-wrap > .bg-white{ overflow:visible !important; }
+.home-search-anchor{
+  position:relative !important;
+  z-index:82 !important;
+}
+.home-search-anchor #suggestions{
+  position:absolute !important;
+  top:calc(100% + 4px) !important;
+  bottom:auto;
+  left:0;
+  right:0;
+  z-index:90 !important;
+  box-sizing:border-box;
+  max-width:100%;
+  overflow-x:hidden !important;
+  overflow-y:auto !important;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+}
+.home-search-anchor.suggestions-above #suggestions{
+  top:auto !important;
+  bottom:calc(100% + 4px) !important;
+}
 
 /* ------------------------------------------------------------
    SHARED HOMEPAGE SECTION-HEADING SYSTEM
@@ -310,11 +346,11 @@ to-white
     width:100% !important;
     aspect-ratio:16 / 9 !important;
     background:#eff6ff !important;
-    padding:0 !important;
+    padding:8px !important;
     box-sizing:border-box !important;
   }
   #featuredShowcase .featured-spotlight-card > div:first-child img{
-    object-fit:cover !important;
+    object-fit:contain !important;
     object-position:center center !important;
     width:100% !important;
     height:100% !important;
@@ -322,8 +358,9 @@ to-white
 
   /* Compact content padding */
   #featuredShowcase .huafa-featured-slide-body{
-    padding:14px 14px 16px !important;
+    padding:13px 14px 14px !important;
     gap:0 !important;
+    min-width:0 !important;
   }
 
   /* Compact Featured badge */
@@ -343,6 +380,7 @@ to-white
     line-height:1.2 !important;
     letter-spacing:-0.03em !important;
     margin-top:8px !important;
+    overflow-wrap:anywhere !important;
   }
 
   /* Metadata (year • mileage • body • fuel) */
@@ -376,13 +414,14 @@ to-white
      View spans the full width; Save + Compare sit in a row below. */
   #featuredShowcase .huafa-featured-slide-body .grid{
     grid-template-columns:repeat(2,minmax(0,1fr)) !important;
-    gap:12px !important;
-    margin-top:12px !important;
+    gap:8px !important;
+    margin-top:10px !important;
   }
   #featuredShowcase .huafa-featured-slide-body .grid button:first-child{
     grid-column:1 / -1 !important;
     width:100% !important;
-    height:44px !important;
+    min-height:44px !important;
+    height:auto !important;
     border-radius:12px !important;
     font-size:14px !important;
   }
@@ -390,7 +429,8 @@ to-white
   #featuredShowcase label:has(> input[data-compare]){
     width:100% !important;
     min-width:0 !important;
-    height:44px !important;
+    min-height:44px !important;
+    height:auto !important;
     border-radius:12px !important;
     flex-shrink:0 !important;
     gap:6px !important;
@@ -745,7 +785,7 @@ to-white
 home-hero-section
 relative
 bg-[#eef3f9]
-overflow-hidden
+overflow-visible
 mt-[-1px]
 ">
 
@@ -1305,10 +1345,10 @@ RECOMMENDED VEHICLES
 /* === MOBILE-ONLY: restore the standard Homepage vehicle-card grid === */
 @media (max-width: 767px) {
 
-  /* Standard cards display in two columns on regular phone widths. */
+  /* Narrow phones keep one readable card per row. */
   #recommended {
-    grid-template-columns: repeat(2, 1fr) !important;
-    gap: 10px !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 14px !important;
   }
 
   /* Card: fill its grid cell, no overflow, border-box */
@@ -1320,13 +1360,13 @@ RECOMMENDED VEHICLES
 
   /* Restore the normal contained vehicle image style and proportions. */
   #recommended .vehicle-card > div:first-child {
-    height: 112px !important;
-    aspect-ratio: auto !important;
+    height: auto !important;
+    aspect-ratio: 16 / 10 !important;
     background: #f8fafc !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    padding: 0 !important;
+    padding: 6px !important;
     box-sizing: border-box !important;
   }
   #recommended .vehicle-card > div:first-child img {
@@ -1337,25 +1377,34 @@ RECOMMENDED VEHICLES
 
   /* Standard compact body spacing for the two-column listing cards. */
   #recommended .vehicle-card-body {
-    padding-top: 6px !important;
-    padding-bottom: 6px !important;
-    padding-left: 9px !important;
-    padding-right: 9px !important;
+    padding: 12px !important;
+    gap: 0 !important;
+    min-width: 0 !important;
   }
 
   #recommended .vehicle-card-body > div:first-child {
-    min-height: 18px !important;
-    font-size: 13px !important;
-    line-height: 1.25 !important;
+    min-height: 36px !important;
+    font-size: 14px !important;
+    line-height: 1.3 !important;
+    overflow-wrap: anywhere !important;
   }
 
   #recommended .text-base.font-bold {
-    font-size: 15px !important;
+    font-size: 18px !important;
+    line-height: 1.2 !important;
   }
 
   #recommended .vehicle-meta {
-    font-size: 10px !important;
-    margin-top: 4px !important;
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+    margin-top: 6px !important;
+    column-gap: 6px !important;
+    row-gap: 3px !important;
+    min-width: 0 !important;
+  }
+  #recommended .vehicle-meta > span {
+    min-width: 0 !important;
+    overflow-wrap: anywhere !important;
   }
   #recommended .vehicle-meta .vehicle-dot {
     width: 3px !important;
@@ -1366,12 +1415,8 @@ RECOMMENDED VEHICLES
   #recommended .vehicle-card-body > div[class*="mt-"] {
     margin-top: 4px !important;
   }
-  #recommended .mt-2 {
-    margin-top: 4px !important;
-  }
-
   #recommended .vehicle-card-body > div[class*="pt-"] {
-    padding-top: 4px !important;
+    padding-top: 8px !important;
   }
 
   /* Compact specification grid for standard cards. */
@@ -1379,7 +1424,9 @@ RECOMMENDED VEHICLES
     gap: 3px !important;
   }
   #recommended .grid[class*="grid-cols-3"] > div {
-    padding: 4px 2px !important;
+    min-width: 0 !important;
+    padding: 6px 4px !important;
+    line-height: 1.25 !important;
   }
 
   #recommended .grid[class*="grid-cols-3"] > div > svg {
@@ -1392,10 +1439,14 @@ RECOMMENDED VEHICLES
   }
 
   #recommended .grid[class*="grid-cols-3"] > div > div.text-slate-500 {
-    font-size: 8px !important;
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+    overflow-wrap: anywhere !important;
   }
   #recommended .grid[class*="grid-cols-3"] > div > div.font-semibold {
-    font-size: 9px !important;
+    font-size: 10px !important;
+    line-height: 1.25 !important;
+    overflow-wrap: anywhere !important;
   }
 
   /* Location wraps above the standard full-width View Vehicle action. */
@@ -1410,18 +1461,25 @@ RECOMMENDED VEHICLES
     flex: 1 1 100% !important;
     min-width: 0 !important;
     max-width: 100% !important;
+    overflow-wrap: anywhere !important;
   }
   #recommended .border-t.border-slate-100 > div {
     flex: 1 1 100% !important;
     min-width: 0 !important;
   }
+  #recommended .vehicle-card-body .w-8.h-8 {
+    width: 44px !important;
+    height: 44px !important;
+    flex: 0 0 44px !important;
+  }
   #recommended button.w-full.h-10 {
     flex: 1 1 100% !important;
     width: 100% !important;
     min-width: 0 !important;
-    height: 40px !important;
+    min-height: 44px !important;
+    height: auto !important;
     border-radius: 10px !important;
-    font-size: 12.5px !important;
+    font-size: 13px !important;
   }
 
   /* Badges: compact, stay inside image */
@@ -1445,17 +1503,23 @@ RECOMMENDED VEHICLES
      first style block (single authoritative source). */
 }
 
-/* Very narrow phones (<=360px): single column keeps standard cards usable. */
-@media (max-width: 360px) {
+/* Two-column cards begin once the section can give each one about 250px. */
+@media (min-width: 540px) and (max-width: 767px) {
   #recommended {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 12px !important;
   }
   #recommended .vehicle-card > div:first-child {
-    height: 150px !important;
-    max-width: 240px !important;
-    margin: 0 auto !important;
+    height: auto !important;
+    aspect-ratio: 16 / 10 !important;
+    max-width: none !important;
+    margin: 0 !important;
   }
+}
+
+@media (max-width: 539px) {
+  #recommended { grid-template-columns: minmax(0, 1fr) !important; }
+  #recommended { overflow: visible !important; }
 }
 
 /* Keep standard Recommended cards equal-height within each grid row. */

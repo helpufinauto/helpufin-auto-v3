@@ -28,6 +28,7 @@ import {
   describeMfaError
 } from "../js/api.js";
 import { navigate } from "../js/router.js";
+import { getAuthReturn, clearAuthReturn } from "../js/authReturn.js";
 
 /* In-memory only. Cleared the moment an attempt
    ends and never written anywhere else. */
@@ -117,6 +118,7 @@ aria-labelledby="mfaVerifyHeading"
 class="
 hufa-form
 auth-card
+mfa-context-pending
 rounded-[24px]
 bg-white
 border
@@ -125,6 +127,17 @@ shadow-[0_18px_50px_rgba(10,25,47,0.08)]
 p-6
 md:p-8
 ">
+
+<div id="mfaContextLoading" class="mfa-context-skeleton" role="status" aria-label="Checking sign-in verification">
+  <span class="skeleton-shimmer h-3 w-32 rounded"></span>
+  <span class="skeleton-shimmer h-6 w-40 rounded-md"></span>
+  <span class="skeleton-shimmer h-3.5 w-full rounded"></span>
+  <span class="skeleton-shimmer h-3 w-28 rounded mt-3"></span>
+  <span class="skeleton-shimmer h-14 w-full rounded-xl"></span>
+  <span class="skeleton-shimmer h-12 w-full rounded-2xl mt-2"></span>
+</div>
+
+<div class="mfa-context-content">
 
 <div class="mb-6 md:mb-8">
 
@@ -294,6 +307,8 @@ Back to Login
 
 </div>
 
+</div>
+
 `;
 
 }
@@ -352,7 +367,11 @@ codeInput.select();
    — no usable challenge is ever left lying
    around. */
 
-ensureMfaVerifyContext();
+ensureMfaVerifyContext().catch(()=>{
+  document.querySelector(".mfa-context-pending")?.classList.remove("mfa-context-pending");
+  document.getElementById("mfaContextLoading")?.remove();
+  showMfaVerifyError("Verification could not be prepared. Please sign in again.");
+});
 
 }
 
@@ -381,6 +400,13 @@ if(assurance?.currentLevel === "aal2"){
 const profile =
 await getUserProfile();
 
+const returnTo = getAuthReturn();
+if(returnTo){
+  clearAuthReturn();
+  await navigate(returnTo);
+  return;
+}
+
 /* PHASE 1 — MFA is part of login: same landing reset as
    pages/login.js so the previous session's dashboard view
    never decides where the verified login lands. */
@@ -403,6 +429,11 @@ return;
    the normal login flow. */
 if(assurance?.nextLevel !== "aal2"){
 await backToLogin();
+}
+
+if(assurance?.nextLevel === "aal2"){
+  document.querySelector(".mfa-context-pending")?.classList.remove("mfa-context-pending");
+  document.getElementById("mfaContextLoading")?.remove();
 }
 
 }
@@ -521,6 +552,13 @@ return;
    onAuthStateChange handler in js/api.js). */
 const profile =
 await getUserProfile();
+
+const returnTo = getAuthReturn();
+if(returnTo){
+  clearAuthReturn();
+  await navigate(returnTo);
+  return;
+}
 
 /* PHASE 1 — MFA is part of login: same landing reset as
    pages/login.js so the previous session's dashboard view

@@ -35,7 +35,12 @@ Security model:
 export function ResetPasswordPage(){
 
 
-setTimeout(initResetPassword);
+setTimeout(()=>{
+  initResetPassword().catch(()=>{
+    showResetPanel("resetInvalidState");
+    bindResetForm();
+  });
+});
 
 return `
 
@@ -128,17 +133,12 @@ VERIFYING STATE — shown while Supabase Auth
 consumes the recovery link and establishes the
 session. No tokens are touched.
 ========================================== -->
-<div id="resetVerifyState" class="text-center py-10">
-
-<div class="
-animate-pulse
-text-sm
-tracking-wide
-text-gray-400
-">
-Verifying your reset link...
-</div>
-
+<div id="resetVerifyState" class="reset-recovery-skeleton" role="status" aria-label="Verifying password recovery">
+  <span class="skeleton-shimmer h-3 w-32 rounded"></span>
+  <span class="skeleton-shimmer h-6 w-48 rounded-md"></span>
+  <div class="reset-recovery-skeleton-field"><span class="skeleton-shimmer h-3 w-28 rounded"></span><span class="skeleton-shimmer h-12 w-full rounded-lg"></span><span class="skeleton-shimmer h-3 w-3/4 rounded"></span></div>
+  <div class="reset-recovery-skeleton-field"><span class="skeleton-shimmer h-3 w-36 rounded"></span><span class="skeleton-shimmer h-12 w-full rounded-lg"></span></div>
+  <span class="skeleton-shimmer h-12 w-full rounded-2xl"></span>
 </div>
 
 <!-- ==========================================
@@ -204,6 +204,7 @@ mb-1.5
 New Password
 </label>
 
+<div class="signup-password-field">
 <input
 id="newPassword"
 type="password"
@@ -215,6 +216,12 @@ input-light
 "
 required
 >
+
+<button type="button" id="resetNewPasswordToggle" class="signup-password-toggle" aria-label="Show password" aria-pressed="false" aria-controls="newPassword" title="Show password">
+<span class="signup-password-icon-show"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span>
+<span class="signup-password-icon-hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg></span>
+</button>
+</div>
 
 <!-- PHASE 12 — live password requirements
      (shared policy with /signup) -->
@@ -240,6 +247,7 @@ mb-1.5
 Confirm New Password
 </label>
 
+<div class="signup-password-field">
 <input
 id="confirmPassword"
 type="password"
@@ -251,6 +259,12 @@ input-light
 "
 required
 >
+
+<button type="button" id="resetConfirmPasswordToggle" class="signup-password-toggle" aria-label="Show confirm password" aria-pressed="false" aria-controls="confirmPassword" title="Show confirm password">
+<span class="signup-password-icon-show"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span>
+<span class="signup-password-icon-hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg></span>
+</button>
+</div>
 
 </div>
 
@@ -566,6 +580,22 @@ bindResetForm();
 
 }
 
+function bindResetPasswordToggle(inputId,toggleId,noun){
+  const input=document.getElementById(inputId);
+  const toggle=document.getElementById(toggleId);
+  if(!input || !toggle || toggle.dataset.passwordToggleBound) return;
+  toggle.dataset.passwordToggleBound="true";
+  const applyVisibility=visible=>{
+    input.type=visible ? "text" : "password";
+    const label=`${visible ? "Hide" : "Show"} ${noun}`;
+    toggle.setAttribute("aria-pressed",visible ? "true" : "false");
+    toggle.setAttribute("aria-label",label);
+    toggle.setAttribute("title",label);
+  };
+  applyVisibility(false);
+  toggle.addEventListener("click",()=>applyVisibility(input.type === "password"));
+}
+
 function bindResetForm(){
 
   const form =
@@ -578,6 +608,9 @@ return;
 }
 
 form.dataset.bound = "true";
+
+bindResetPasswordToggle("newPassword","resetNewPasswordToggle","password");
+bindResetPasswordToggle("confirmPassword","resetConfirmPasswordToggle","confirm password");
 
 /* PHASE 12 — live password requirement
    indicators (shared password policy). */

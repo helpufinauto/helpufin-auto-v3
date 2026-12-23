@@ -1527,6 +1527,25 @@ navigationInProgress = true;
   stripBase(window.location.pathname) +
   window.location.search;
 
+  /* Persist the current presentation on its existing entry before leaving.
+     replaceState updates scroll/view metadata without adding a duplicate
+     browser history entry. Dashboard sub-views share a URL, so their view
+     key is carried in history.state as well as the existing session state. */
+  const currentPath = stripBase(window.location.pathname).replace(/\/$/, "") || "/";
+  const currentState = history.state && typeof history.state === "object"
+    ? { ...history.state }
+    : {};
+  if(currentPath.startsWith("/dashboard")){
+    const currentDashboardView = window.__CURRENT_DASHBOARD_VIEW__ ||
+      sessionStorage.getItem(`dashboardView:${window.__DASHBOARD_ACCOUNT_TYPE__ || ""}`) ||
+      sessionStorage.getItem("dashboardView") || "overview";
+    currentState.dashboardView = currentDashboardView;
+    currentState.dashboardAccountType = window.__DASHBOARD_ACCOUNT_TYPE__ || currentState.dashboardAccountType;
+  }
+  currentState.path = currentLogicalPath;
+  currentState.scroll = window.scrollY;
+  history.replaceState(currentState, "", window.location.href);
+
   /* PHASE 1 - ROUTER RECOVERY.
      This wraps the EXISTING same-path optimisation: a path whose last
      load FAILED must stay retryable (it skips the early return below
@@ -1558,12 +1577,24 @@ navigationInProgress = true;
 
   if(!isSamePath){
 
+  const nextState = {
+    path,
+    scroll:0,
+    timestamp:Date.now()
+  };
+  if(stripBase(path).replace(/\/$/, "").startsWith("/dashboard")){
+    const pendingCRMLead = sessionStorage.getItem("hufaOpenCrmLeadId");
+    nextState.dashboardView = pendingCRMLead
+      ? "crm"
+      : sessionStorage.getItem(`dashboardView:${window.__DASHBOARD_ACCOUNT_TYPE__ || ""}`) ||
+        sessionStorage.getItem("dashboardView") || "overview";
+    if(pendingCRMLead) nextState.crmLeadId = `crm:${pendingCRMLead}`;
+    nextState.dashboardAccountType = pendingCRMLead ? "dealer" : window.__DASHBOARD_ACCOUNT_TYPE__ ||
+      sessionStorage.getItem("dashboardViewAccountType") || null;
+  }
+
   history.pushState(
-{
-path,
-scroll:0,
-timestamp:Date.now()
-},
+nextState,
 "",
 route(path)
 );

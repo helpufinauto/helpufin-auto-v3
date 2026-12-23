@@ -884,7 +884,7 @@ if(_prefs){
   /* TOWING — capable body types / drivetrains rank higher */
   if(_prefs.towing){
     if(/(bakkie|truck|suv)/.test(_bodyL)) score += 35;
-    if(/(4x4|4wd|awd)/.test(_driveL)) score += 25;
+    if(["4x4", "4wd"].includes(_driveL.trim())) score += 25;
   }
 
   /* COMMERCIAL / WORKHORSE */
@@ -906,7 +906,7 @@ if(_prefs){
   /* OFF-ROAD / ADVENTURE */
   if(_prefs.offRoad){
     if(/(suv|bakkie)/.test(_bodyL)) score += 30;
-    if(/(4x4|4wd|awd)/.test(_driveL)) score += 30;
+    if(["4x4", "4wd"].includes(_driveL.trim())) score += 30;
   }
 
 }

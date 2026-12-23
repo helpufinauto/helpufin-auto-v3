@@ -1,6 +1,7 @@
 import { asset } from "../js/basePath.js";
 
 const PLACEHOLDER = asset("/placeholder.png");
+const MAX_MANAGE_VEHICLE_IMAGES = 5;
 
 import {
 supabase,
@@ -12,14 +13,16 @@ navigate
 } from "../js/router.js";
 
 import {
-validateImageFile
+validateImageFile,
+optimizeVehicleImage
 } from "../js/fileValidation.js";
 
 /* Shared Dashboard shell — provides the same mobile topbar
    (Dashboard burger -> toggleDashboardSidebar), sidebar and
    overlay used by every other Dashboard page. */
 import {
-renderDashboardShell
+renderDashboardShell,
+renderDashboardPageHeading
 } from "./dashboard.js";
 
 
@@ -27,6 +30,10 @@ import {
 getMakes,
 getModels,
 getVariants,
+getHufaCatalogYears,
+getHufaCatalogVariants,
+getVariantCategoryById,
+resolveHufaVehicleCategory,
 getBodyTypes,
 getFuelTypes,
 getTransmissionTypes,
@@ -52,6 +59,14 @@ saveDraft as saveManageVehicleEditDraftRecord,
 loadDraft as loadManageVehicleEditDraftRecord,
 clearDraft as clearManageVehicleEditDraftRecord
 } from "../js/draftStore.js";
+import {
+  parseVehicleFeatures,
+  serializeVehicleFeatures,
+  parseNullableVehicleInteger,
+  validateVehicleIntegerFields
+} from "../js/vehiclePayloadValues.js";
+import { parseStoredTransmission, formatTransmission, classifyTransmission } from "../js/transmission.js";
+import { DRIVE_TYPE_VALUES, mergeDriveTypeValues } from "../js/driveType.js";
 
 /* =========================================================
 PHASE 5 — MANAGE VEHICLE / EDIT VEHICLE TEMPORARY DRAFT
@@ -101,6 +116,17 @@ const MANAGE_VEHICLE_EDIT_DRAFT_FIELD_IDS = [
   "vehicle_price_negotiable",
   "vehicle_vat_included",
   "vehicle_status",
+  "vehicle_accident_free",
+  "vehicle_service_history",
+  "vehicle_roadworthy_certificate",
+  "vehicle_ownership_verified",
+  "vehicle_certified_pre_owned",
+  "vehicle_warranty_included",
+  "vehicle_warranty_expiry_date",
+  "vehicle_service_plan_included",
+  "vehicle_service_plan_expiry_date",
+  "vehicle_maintenance_plan_included",
+  "vehicle_maintenance_plan_expiry_date",
   "vehicle_province",
   "vehicle_city",
   "vehicle_category",
@@ -112,11 +138,16 @@ const MANAGE_VEHICLE_EDIT_DRAFT_FIELD_IDS = [
   "vehicle_make",
   "vehicle_model",
   "vehicle_variant",
+  "manageHufaCatalogYear",
+  "manageHufaCatalogVariant",
+  "manageHufaCatalogId",
+  "manageHufaCatalogCode",
   "vehicle_owners",
   "vehicle_description",
   "vehicle_note_input",
   "spec_fuel_type",
   "spec_transmission",
+  "spec_transmission_detail",
   "spec_drive_type",
   "spec_body_type",
   "spec_color",
@@ -128,8 +159,10 @@ const MANAGE_VEHICLE_EDIT_DRAFT_FIELD_IDS = [
   "spec_turbocharged",
   "spec_fuel_consumption_l100",
   "spec_co2_emissions_gkm",
-  "spec_electric_range_km",
   "spec_fast_charge",
+  "spec_is_electric",
+  "spec_is_hybrid",
+  "spec_is_plugin_hybrid",
   "spec_seats",
   "spec_doors",
   "spec_condition",
@@ -158,6 +191,8 @@ const MANAGE_VEHICLE_EDIT_DRAFT_CASCADE_IDS = new Set([
   "vehicle_towing_capacity",
   "vehicle_motorcycle_type",
   "spec_fuel_type",
+  "manageHufaCatalogYear",
+  "manageHufaCatalogVariant",
   "ev_battery_capacity",
   "ev_range",
   "ev_charging_time"
@@ -180,6 +215,11 @@ let manageVehicleDraftRestoring = false;
 let manageVehicleSaveInProgress = false;
 let manageVehicleImageUploadInProgress = false;
 let manageVehicleImageOperationBoot = null;
+let manageSelectedHufaCatalog = null;
+let manageCatalogRequestSeq = 0;
+let manageCatalogApplying = false;
+const manageCatalogManualFields = new Set();
+const manageCatalogWrittenFields = new Map();
 
 
 /* Same sanitization contract as draftStore's internal
@@ -386,6 +426,18 @@ function manageVehicleDraftSelectHasOption(select, value){
   return false;
 }
 
+function ensureManageVehicleSelectValue(select, value, label = "saved value"){
+  if(!select || value === null || value === undefined || String(value) === "") return false;
+  const wanted = String(value);
+  if(manageVehicleDraftSelectHasOption(select, wanted)) return true;
+  const option = document.createElement("option");
+  option.value = wanted;
+  option.textContent = `${wanted} (${label}; preserve as-is)`;
+  option.dataset.manageLegacyValue = "true";
+  select.appendChild(option);
+  return true;
+}
+
 /* Applies one field value. Selects only accept a value whose
 option actually exists, so a restored value can never silently
 blank a select whose option list does not contain it. */
@@ -394,9 +446,8 @@ function setManageVehicleDraftValue(id, value){
   const el = document.getElementById(id);
   if(!el){ return; }
   if(el.options){
-    if(manageVehicleDraftSelectHasOption(el, value)){
-      el.value = value;
-    }
+    ensureManageVehicleSelectValue(el, value, "draft value");
+    el.value = value;
     return;
   }
   if(typeof el.value === "undefined"){ return; }
@@ -415,7 +466,10 @@ function dispatchManageVehicleDraftChange(id){
 async function rebuildManageVehicleDraftModels(makeValue){
   const modelSelect = document.getElementById("vehicle_model");
   if(!modelSelect){ return; }
-  const models = await getModels(makeValue || "");
+  const models = await getModels(
+    makeValue || "",
+    document.getElementById("vehicle_category")?.value || null
+  );
   modelSelect.innerHTML =
   `
   <option value="">
@@ -430,6 +484,7 @@ async function rebuildManageVehicleDraftModels(makeValue){
     option.textContent = modelValue;
     modelSelect.appendChild(option);
   });
+  ensureManageVehicleSelectValue(modelSelect, modelSelect.dataset.managePreserveValue, "saved model");
 }
 
 async function rebuildManageVehicleDraftVariants(makeValue, modelValue){
@@ -437,7 +492,8 @@ async function rebuildManageVehicleDraftVariants(makeValue, modelValue){
   if(!variantSelect){ return; }
   const variants = await getVariants(
     makeValue || "",
-    modelValue || ""
+    modelValue || "",
+    document.getElementById("vehicle_category")?.value || null
   );
   variantSelect.innerHTML =
   `
@@ -452,6 +508,7 @@ async function rebuildManageVehicleDraftVariants(makeValue, modelValue){
     option.textContent = value;
     variantSelect.appendChild(option);
   });
+  ensureManageVehicleSelectValue(variantSelect, variantSelect.dataset.managePreserveValue, "saved variant");
 }
 
 /* make → model → variant, rebuilding each dependent option list
@@ -603,6 +660,9 @@ async function restoreManageVehicleEditDraft(boot = manageVehicleBootSeq){
   try{
 
     const fields = draft.fields || {};
+    for(const id of Object.keys(fields)){
+      if(!id.startsWith("manageHufaCatalog")) manageCatalogManualFields.add(id);
+    }
 
     /* 1. Plain fields (text / number / textarea / static select). */
     for(const id of MANAGE_VEHICLE_EDIT_DRAFT_PLAIN_IDS){
@@ -663,6 +723,8 @@ async function restoreManageVehicleEditDraft(boot = manageVehicleBootSeq){
     if(boot !== manageVehicleBootSeq){ return; }
     await restoreManageVehicleEditDraftProvinceCity(fields, boot);
     if(boot !== manageVehicleBootSeq){ return; }
+    await refreshManageHufaCatalog(null, fields.manageHufaCatalogId || "");
+    if(boot !== manageVehicleBootSeq){ return; }
 
     /* 6. Feature checkboxes. */
     applyManageVehicleEditDraftFeatures(draft.features);
@@ -707,6 +769,7 @@ async function refreshManageVehicleWorkspace(vehicle, {
     renderVehicleLocation(vehicle);
     renderVehicleClassification(vehicle);
     renderVehicleHistory(vehicle);
+    renderVehicleProtection(vehicle);
     renderVehicleDescription(vehicle);
     renderVehicleSpecifications(vehicle);
     renderVehicleFeatures(vehicle);
@@ -852,11 +915,12 @@ function mountManageVehicleLoadingOverlay(){
     overlay.innerHTML = `
       <div class="hufa-publish-backdrop"></div>
       <div class="hufa-publish-center">
-        <div class="hufa-publish-card bg-white">
-          <div class="hufa-publish-spinner"></div>
-          <p class="hufa-publish-brand">HUFA</p>
-          <p class="hufa-publish-title">Loading Manage Vehicle</p>
-          <p class="hufa-publish-subtitle">Restoring your vehicle workspace...</p>
+        <div class="hufa-publish-card bg-white manage-page-skeleton" aria-label="Loading vehicle workspace">
+          <div class="manage-skeleton-heading"><span class="skeleton-shimmer h-3 w-32 rounded"></span><span class="skeleton-shimmer h-7 w-56 rounded-md"></span></div>
+          <section class="manage-skeleton-section"><span class="skeleton-shimmer h-5 w-44 rounded-md"></span><div class="manage-skeleton-images"><span class="skeleton-shimmer h-36 rounded-xl"></span><span class="skeleton-shimmer h-36 rounded-xl"></span><span class="skeleton-shimmer h-36 rounded-xl"></span></div></section>
+          <section class="manage-skeleton-section"><span class="skeleton-shimmer h-5 w-48 rounded-md"></span><div class="manage-skeleton-fields">${Array.from({length:6},()=>`<span class="skeleton-shimmer h-12 rounded-lg"></span>`).join("")}</div></section>
+          <section class="manage-skeleton-section"><span class="skeleton-shimmer h-5 w-40 rounded-md"></span><div class="manage-skeleton-fields">${Array.from({length:4},()=>`<span class="skeleton-shimmer h-12 rounded-lg"></span>`).join("")}</div></section>
+          <section class="manage-skeleton-section"><span class="skeleton-shimmer h-5 w-48 rounded-md"></span><span class="skeleton-shimmer h-36 rounded-xl"></span></section>
         </div>
       </div>`;
 
@@ -933,6 +997,11 @@ and register this workspace as the active draft context. */
 const manageVehicleBoot = mountManageVehicleLoadingOverlay();
 
 manageVehicleDraftVehicleId = vehicleId;
+manageSelectedHufaCatalog = null;
+manageCatalogRequestSeq++;
+manageCatalogManualFields.clear();
+manageCatalogWrittenFields.clear();
+manageCatalogApplying = false;
 
 /* Any pending write from the previous workspace belongs to that
 vehicle and has already been flushed on the navigation click;
@@ -963,6 +1032,10 @@ if(manageVehicleBoot !== manageVehicleBootSeq){ return; }
 loadVehicleWorkspace(vehicleId, manageVehicleBoot)
 .catch((loadError)=>{
 console.warn("Manage Vehicle init failed", loadError);
+const root = document.getElementById("manageVehicleRoot");
+if(root){
+  root.innerHTML = `<div role="alert" class="rounded-[20px] border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">The vehicle workspace couldn’t be loaded. Refresh the page to try again.</div>`;
+}
 })
 .finally(()=>{
 /* Only the CURRENT boot may take the overlay down — a stale
@@ -987,7 +1060,10 @@ activeNav: "inventory",
 mobileTitle: "Manage Vehicle",
 content: `
 
-<div id="manageVehicleRoot">
+<div class="container-main manage-vehicle-form max-w-6xl mx-auto space-y-6">
+${renderDashboardPageHeading("editvehicle")}
+
+<div id="manageVehicleRoot" class="space-y-6">
 
 <div class="
 rounded-[20px]
@@ -999,6 +1075,8 @@ shadow-[0_25px_70px_rgba(15,23,42,0.08)]
 ">
 
 Loading Vehicle...
+
+</div>
 
 </div>
 
@@ -1089,6 +1167,7 @@ renderVehicleDetails(vehicle);
 renderVehicleLocation(vehicle);
 renderVehicleClassification(vehicle);
 renderVehicleHistory(vehicle);
+renderVehicleProtection(vehicle);
 renderVehicleDescription(vehicle);
 renderVehicleSpecifications(vehicle);
 renderVehicleFeatures(vehicle);
@@ -1161,15 +1240,16 @@ root.insertAdjacentHTML(
 <div
 id="imageManagerSection"
 class="
-rounded-[20px]
+manage-image-manager
+rounded-2xl
 bg-white
 border
-border-[#E2E8F0]
-shadow-[0_25px_70px_rgba(15,23,42,0.08)]
+border-slate-200
+shadow-sm
 overflow-hidden
 ">
 
-<div class="p-4">
+<div class="manage-image-manager-content">
 
 <div class="
 flex
@@ -1204,8 +1284,8 @@ leading-tight
 Vehicle Images
 </h2>
 
-<p class="mt-1 text-xs text-[#64748B]">
-Manage how buyers see and order your vehicle photos.
+<p class="mt-1.5 text-sm text-[#64748B]">
+Upload a cover image and additional photos. The first image is displayed as the primary listing image. You can replace, remove or reorder saved photos below.
 </p>
 
 </div>
@@ -1213,7 +1293,7 @@ Manage how buyers see and order your vehicle photos.
 <div class="
 flex
 items-center
-gap-3
+gap-2
 flex-wrap
 ">
 
@@ -1223,46 +1303,58 @@ flex-wrap
 class="
 inline-flex
 items-center
-gap-1.5
 px-3
 py-1.5
 rounded-full
-bg-[#E48A2F]/10
-text-[#E48A2F]
+bg-slate-50
+text-slate-600
 border
-border-[#E48A2F]/20
+border-slate-200
 text-xs
-font-bold
+font-semibold
 ">
 
-<i class="material-symbols-outlined text-[14px] leading-none">photo_library</i>
-${totalImages} ${totalImages === 1 ? "Image" : "Images"}
+${totalImages} / ${MAX_MANAGE_VEHICLE_IMAGES} Images
+
+</div>
+
+</div>
 
 </div>
 
 <button
 onclick="uploadVehicleImages('${vehicle.id}')"
+${totalImages >= MAX_MANAGE_VEHICLE_IMAGES ? "disabled" : ""}
+title="${totalImages >= MAX_MANAGE_VEHICLE_IMAGES ? "Remove an image before adding another" : "Upload vehicle images"}"
 class="
-inline-flex
-items-center
-gap-1.5
-px-4
-py-2
-rounded-lg
-bg-[#005BBF]
-text-white
-text-sm
-font-semibold
-shadow-[0_8px_20px_rgba(8,17,31,0.18)]
-hover:bg-[#004FA8]
-transition-all
-duration-200
+manage-image-dropzone
+block
+w-full
+border
+border-dashed
+border-slate-300
+rounded-xl
+bg-slate-50
+px-5
+py-6
+text-center
+transition-colors
+hover:border-orange-400
+hover:bg-orange-50/60
+focus-visible:outline
+focus-visible:outline-2
+focus-visible:outline-orange-400
+disabled:opacity-50
+disabled:cursor-not-allowed
 ">
 
-<i class="material-symbols-outlined text-[16px] leading-none">upload</i>
-Upload Images
+<span class="block text-base font-semibold text-[#08111F]">Upload Vehicle Images</span>
+<span class="mt-1.5 block text-sm text-slate-500">Click to select images from your device</span>
+<span class="mt-2 block text-xs text-slate-400">Maximum 5 images · JPG · PNG · WEBP</span>
 
 </button>
+
+${totalImages > MAX_MANAGE_VEHICLE_IMAGES ? `<p class="w-full text-xs text-amber-700">This listing has more than ${MAX_MANAGE_VEHICLE_IMAGES} existing images. They remain available to manage; remove one before adding another.</p>` : ""}
 
 <input
 id="vehicleImageInput"
@@ -1281,30 +1373,26 @@ class="hidden"
 
 </div>
 
-</div>
-
 <div class="
 grid
 grid-cols-2
-sm:grid-cols-3
-lg:grid-cols-4
-xl:grid-cols-5
-gap-3
-sm:gap-4
+md:grid-cols-3
+gap-4
 items-start
-mt-4
+mt-5
 ">
 
 ${images.map((img,index)=>`
 
 <div class="
 group relative flex flex-col
-rounded-[16px]
+rounded-xl
 overflow-hidden
-border border-[#E2E8F0]
+border border-slate-200
 bg-white
 shadow-sm
 transition-all duration-200
+hover:border-orange-300
 hover:shadow-md
 ">
 
@@ -1312,23 +1400,25 @@ hover:shadow-md
 
 <img
 src="${img}"
+loading="lazy"
 class="
-w-full aspect-[4/3] ${index === 0 ? "object-contain" : "object-cover"}
+w-full h-40 object-cover
 transition-transform duration-300
 group-hover:scale-[1.02]
 "
 />
+
+<span class="manage-image-position" aria-hidden="true">${index + 1}</span>
 
 ${
 index === 0
 ?
 `
 <span class="
-absolute top-2 right-2 inline-flex items-center gap-1
-px-2 py-1 rounded-md bg-[#08111F]/90 text-white
-text-[11px] font-semibold shadow-sm
+absolute top-2 left-2 inline-flex items-center
+px-2 py-1 rounded-md bg-[#E48A2F] text-[#08111F]
+text-[10px] font-bold uppercase tracking-wide shadow-sm
 ">
-<i class="material-symbols-outlined text-[13px] leading-none">star</i>
 Cover
 </span>
 `
@@ -1379,16 +1469,18 @@ hover:bg-[#E48A2F] hover:text-white transition-colors
 </div>
 
 <div class="
-p-3 flex flex-col gap-2.5
-border-t border-[#F1F5F9]
+flex flex-col gap-2.5
+border-t border-slate-100
+bg-white
+px-2.5
+py-2.5
 ">
 
 ${
 index === 0
 ?
 `
-<span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#E48A2F]">
-<i class="material-symbols-outlined text-[14px] leading-none">star</i>
+<span class="manage-cover-image-badge inline-flex w-full items-center justify-center text-[11px] font-bold">
 Cover Image
 </span>
 `
@@ -1397,14 +1489,13 @@ Cover Image
 <button
 onclick="setCoverImage('${vehicle.id}','${img}')"
 class="
-w-full inline-flex items-center justify-center gap-1.5
-py-1.5 rounded-lg text-xs font-semibold
-text-[#08111F] bg-[#F8FAFC] border border-[#E2E8F0]
-hover:border-[#E48A2F] hover:text-[#E48A2F] hover:bg-[#E48A2F]/5
-transition-colors
+w-full inline-flex items-center justify-center
+min-h-[36px] px-2 py-1.5 rounded-lg text-xs font-semibold
+text-[#08111F] bg-white border border-slate-200
+hover:border-orange-400 hover:text-orange-700 hover:bg-orange-50/60
+transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400
 "
 >
-<i class="material-symbols-outlined text-[14px] leading-none">star_border</i>
 Make Cover
 </button>
 `
@@ -1415,8 +1506,8 @@ Make Cover
 <button
 onclick="replaceVehicleImage('${vehicle.id}','${img}')"
 class="
-py-1.5 rounded-lg text-xs font-semibold
-bg-[#E48A2F]/10 text-[#E48A2F] hover:bg-[#E48A2F]/20 transition-colors
+min-h-[36px] py-1.5 rounded-lg text-xs font-semibold
+bg-white text-[#08111F] border border-slate-200 hover:bg-slate-50 transition-colors
 "
 >
 Replace
@@ -1425,8 +1516,8 @@ Replace
 <button
 onclick="deleteVehicleImage('${vehicle.id}','${img}')"
 class="
-py-1.5 rounded-lg text-xs font-semibold
-bg-red-50 text-red-600 hover:bg-red-100 transition-colors
+min-h-[36px] py-1.5 rounded-lg text-xs font-semibold
+bg-white text-red-600 border border-red-200 hover:bg-red-50 transition-colors
 "
 >
 Delete
@@ -1705,6 +1796,24 @@ outline-none
 
 </div>
 
+<div class="md:col-span-2 manage-hufa-catalog rounded-xl border border-slate-200 bg-slate-50 p-4">
+  <div class="mb-3">
+    <p class="text-xs font-black uppercase tracking-[0.14em] text-[#E48A2F]">HUFA vehicle catalogue</p>
+    <p class="mt-1 text-sm text-slate-600">Choose the matching catalogue year and variant. Existing manual values remain editable.</p>
+  </div>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <label class="block text-sm font-semibold text-slate-700">Catalogue year
+      <select id="manageHufaCatalogYear" class="manage-field mt-2"><option value="">Select catalogue year</option></select>
+    </label>
+    <label class="block text-sm font-semibold text-slate-700">Catalogue variant
+      <select id="manageHufaCatalogVariant" class="manage-field mt-2"><option value="">Select a year first</option></select>
+    </label>
+  </div>
+  <p id="manageHufaCatalogStatus" class="mt-3 text-xs text-slate-600" role="status" aria-live="polite">Catalogue choices load for the selected make and model.</p>
+  <input id="manageHufaCatalogId" type="hidden" value="">
+  <input id="manageHufaCatalogCode" type="hidden" value="">
+</div>
+
 <div>
 
 <label class="block mb-2 text-sm font-semibold text-slate-700">
@@ -1726,8 +1835,9 @@ transition-colors
 outline-none
 ">
 
-<option value="true">Yes</option>
-<option value="false">No</option>
+<option value="" ${vehicle.finance_available == null ? "selected" : ""}>Not specified</option>
+<option value="true" ${vehicle.finance_available === true ? "selected" : ""}>Yes</option>
+<option value="false" ${vehicle.finance_available === false ? "selected" : ""}>No</option>
 
 </select>
 
@@ -1754,8 +1864,9 @@ transition-colors
 outline-none
 ">
 
-<option value="true">Yes</option>
-<option value="false">No</option>
+<option value="" ${vehicle.price_negotiable == null ? "selected" : ""}>Not specified</option>
+<option value="true" ${vehicle.price_negotiable === true ? "selected" : ""}>Yes</option>
+<option value="false" ${vehicle.price_negotiable === false ? "selected" : ""}>No</option>
 
 </select>
 
@@ -1782,8 +1893,9 @@ transition-colors
 outline-none
 ">
 
-<option value="true">Yes</option>
-<option value="false">No</option>
+<option value="" ${vehicle.vat_included == null ? "selected" : ""}>Not specified</option>
+<option value="true" ${vehicle.vat_included === true ? "selected" : ""}>Yes</option>
+<option value="false" ${vehicle.vat_included === false ? "selected" : ""}>No</option>
 
 </select>
 
@@ -1839,19 +1951,10 @@ document.getElementById(
 "manageVehicleRoot"
 );
 
-const sectionBody =
-root.lastElementChild?.querySelector(
-".p-4"
-);
-
-if(!sectionBody){
-return;
-}
-
-sectionBody.insertAdjacentHTML(
+root.insertAdjacentHTML(
 "beforeend",
 `
-<div class="mt-8">
+<section class="manage-vehicle-section"><div class="manage-vehicle-section-body"><div class="mt-8">
 
 <div class="
 flex
@@ -1963,7 +2066,7 @@ Select City
 
 </div>
 
-</div>
+</div></div></section>
 `
 );
 
@@ -1976,19 +2079,10 @@ document.getElementById(
 "manageVehicleRoot"
 );
 
-const sectionBody =
-root.lastElementChild?.querySelector(
-".p-4"
-);
-
-if(!sectionBody){
-return;
-}
-
-sectionBody.insertAdjacentHTML(
+root.insertAdjacentHTML(
 "beforeend",
 `
-<div class="mt-8">
+<section class="manage-vehicle-section"><div class="manage-vehicle-section-body"><div class="mt-8">
 
 <div class="
 flex
@@ -2145,21 +2239,17 @@ style="display:none;"
 Payload Capacity (kg)
 </label>
 
-<select
+<input
 id="vehicle_payload_capacity"
+type="number" min="0" step="1" inputmode="numeric"
+value="${vehicle.payload_capacity_kg ?? ""}"
 class="
 w-full
 rounded-xl
 border
 border-[#E2E8F0]
 py-3 px-4
-">
-
-<option value="">
-Select Payload Capacity
-</option>
-
-</select>
+" placeholder="Payload Capacity (kg)" />
 
 </div>
 <div
@@ -2171,21 +2261,17 @@ style="display:none;"
 Towing Capacity (kg)
 </label>
 
-<select
+<input
 id="vehicle_towing_capacity"
+type="number" min="0" step="1" inputmode="numeric"
+value="${vehicle.towing_capacity_kg ?? ""}"
 class="
 w-full
 rounded-xl
 border
 border-[#E2E8F0]
 py-3 px-4
-">
-
-<option value="">
-Select Towing Capacity
-</option>
-
-</select>
+" placeholder="Towing Capacity (kg)" />
 
 </div>
 
@@ -2218,7 +2304,7 @@ Select Motorcycle Type
 
 </div>
 
-</div>
+</div></div></section>
 `
 );
 
@@ -2231,19 +2317,10 @@ document.getElementById(
 "manageVehicleRoot"
 );
 
-const sectionBody =
-root.lastElementChild?.querySelector(
-".p-4"
-);
-
-if(!sectionBody){
-return;
-}
-
-sectionBody.insertAdjacentHTML(
+root.insertAdjacentHTML(
 "beforeend",
 `
-<div class="mt-8">
+<section class="manage-vehicle-section"><div class="manage-vehicle-section-body"><div class="mt-8">
 
 <div class="
 flex
@@ -2313,6 +2390,24 @@ outline-none
 
 </div>
 
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+${[
+  ["vehicle_service_history", "Full Service History", vehicle.service_history],
+  ["vehicle_accident_free", "Accident Free", vehicle.accident_free],
+  ["vehicle_roadworthy_certificate", "Roadworthy Certificate", vehicle.roadworthy_certificate],
+  ["vehicle_ownership_verified", "Ownership Verified", vehicle.ownership_verified],
+  ["vehicle_certified_pre_owned", "Certified Pre-Owned", vehicle.certified_pre_owned]
+].map(([id, label, value]) => `
+  <label class="block text-sm font-semibold text-slate-700">${label}
+    <select id="${id}" class="manage-field mt-2">
+      <option value="" ${value == null ? "selected" : ""}>Not specified</option>
+      <option value="true" ${value === true ? "selected" : ""}>Yes</option>
+      <option value="false" ${value === false ? "selected" : ""}>No</option>
+    </select>
+  </label>
+`).join("")}
+</div>
+
 <div class="
 grid
 grid-cols-1
@@ -2372,7 +2467,7 @@ vehicle.updated_at
 
 </div>
 
-</div>
+</div></div></section>
 `
 );
 
@@ -2385,19 +2480,10 @@ document.getElementById(
 "manageVehicleRoot"
 );
 
-const sectionBody =
-root.lastElementChild?.querySelector(
-".p-4"
-);
-
-if(!sectionBody){
-return;
-}
-
-sectionBody.insertAdjacentHTML(
+root.insertAdjacentHTML(
 "beforeend",
 `
-<div class="mt-8">
+<section class="manage-vehicle-section"><div class="manage-vehicle-section-body"><div class="mt-8">
 
 <div class="
 flex
@@ -2464,10 +2550,45 @@ outline-none
 
 </div>
 
-</div>
+</div></div></section>
 `
 );
 
+}
+
+function renderVehicleProtection(vehicle){
+  const root = document.getElementById("manageVehicleRoot");
+  const triState = (id, label, value)=>`
+    <label class="block text-sm font-semibold text-slate-700">${label}
+      <select id="${id}" class="manage-field mt-2">
+        <option value="" ${value == null ? "selected" : ""}>Not specified</option>
+        <option value="true" ${value === true ? "selected" : ""}>Yes</option>
+        <option value="false" ${value === false ? "selected" : ""}>No</option>
+      </select>
+    </label>`;
+  root.insertAdjacentHTML("beforeend", `
+    <section class="manage-vehicle-section">
+      <div class="manage-vehicle-section-body">
+        <p class="manage-section-eyebrow">Protection</p>
+        <h2 class="manage-section-title">Warranty &amp; Service Plans</h2>
+        <p class="manage-section-description">Update included protection and expiry dates. Blank status means not specified.</p>
+        <div class="manage-edit-grid">
+          ${triState("vehicle_warranty_included", "Warranty Included", vehicle.warranty_included)}
+          <label class="block text-sm font-semibold text-slate-700">Warranty Expiry
+            <input id="vehicle_warranty_expiry_date" class="manage-field mt-2" type="date" value="${vehicle.warranty_expiry_date || ""}">
+          </label>
+          ${triState("vehicle_service_plan_included", "Service Plan Included", vehicle.service_plan_included)}
+          <label class="block text-sm font-semibold text-slate-700">Service Plan Expiry
+            <input id="vehicle_service_plan_expiry_date" class="manage-field mt-2" type="date" value="${vehicle.service_plan_expiry_date || ""}">
+          </label>
+          ${triState("vehicle_maintenance_plan_included", "Maintenance Plan Included", vehicle.maintenance_plan_included)}
+          <label class="block text-sm font-semibold text-slate-700">Maintenance Plan Expiry
+            <input id="vehicle_maintenance_plan_expiry_date" class="manage-field mt-2" type="date" value="${vehicle.maintenance_plan_expiry_date || ""}">
+          </label>
+        </div>
+      </div>
+    </section>
+  `);
 }
 
 async function initialiseManageVehicleSelectors(
@@ -2566,18 +2687,20 @@ return;
 }
 
 const makes =
-await getMakes();
+await getMakes(vehicle.vehicle_category || null);
 
 
 const models =
 await getModels(
-vehicle.make
+vehicle.make,
+vehicle.vehicle_category || null
 );
 
 const vehicleVariants =
 await getVariants(
 vehicle.make,
-vehicle.model
+vehicle.model,
+vehicle.vehicle_category || null
 );
 
 
@@ -2624,6 +2747,9 @@ option
 );
 
 });
+ensureManageVehicleSelectValue(makeSelect, vehicle.make, "saved make");
+makeSelect.value = vehicle.make || "";
+makeSelect.dataset.managePreserveValue = vehicle.make || "";
 
 // Loaded from catalog.js
 
@@ -2658,6 +2784,9 @@ option
 );
 
 });
+ensureManageVehicleSelectValue(modelSelect, vehicle.model, "saved model");
+modelSelect.value = vehicle.model || "";
+modelSelect.dataset.managePreserveValue = vehicle.model || "";
 
 console.log(
 "MODELS",
@@ -2697,6 +2826,9 @@ option
 );
 
 });
+ensureManageVehicleSelectValue(variantSelect, vehicle.variant, "saved variant");
+variantSelect.value = vehicle.variant || "";
+variantSelect.dataset.managePreserveValue = vehicle.variant || "";
 
 console.log(
 "VEHICLE VARIANTS",
@@ -2742,6 +2874,10 @@ option);
 
 });
 
+ensureManageVehicleSelectValue(provinceSelect, vehicle.province, "saved province");
+provinceSelect.value = vehicle.province || "";
+provinceSelect.dataset.managePreserveValue = vehicle.province || "";
+
 if(vehicle.province){
 
 const cities =
@@ -2785,6 +2921,10 @@ option);
 
 });
 
+ensureManageVehicleSelectValue(citySelect, vehicle.city, "saved city");
+citySelect.value = vehicle.city || "";
+citySelect.dataset.managePreserveValue = vehicle.city || "";
+
 }
 
 const supportsEvFields = fuelType =>
@@ -2795,6 +2935,7 @@ const supportsEvFields = fuelType =>
 "Plug-in Hybrid"
 ].includes(fuelType);
 
+const savedTransmission = parseStoredTransmission(vehicle.transmission);
 const [
 fuelTypes,
 transmissionTypes,
@@ -2839,6 +2980,8 @@ option.selected=true;
 fuelSelect.appendChild(option);
 
 });
+ensureManageVehicleSelectValue(fuelSelect, vehicle.fuel_type, "saved fuel type");
+fuelSelect.value = vehicle.fuel_type || "";
 
 fuelSelect.addEventListener(
 "change",
@@ -2858,7 +3001,12 @@ if(transmissionSelect){
 transmissionSelect.innerHTML =
 `<option value="">Transmission</option>`;
 
-transmissionTypes.forEach(item=>{
+  const transmissionCategories = new Set(["Automatic", "Manual"]);
+  transmissionTypes.forEach(item=>{
+    const category = classifyTransmission(item).category;
+    if(category) transmissionCategories.add(category);
+  });
+  transmissionCategories.forEach(item=>{
 
 const option =
 document.createElement("option");
@@ -2866,13 +3014,27 @@ document.createElement("option");
 option.value=item;
 option.textContent=item;
 
-if(item===vehicle.transmission){
+  if(item===savedTransmission.category){
 option.selected=true;
 }
 
 transmissionSelect.appendChild(option);
 
 });
+
+if(savedTransmission.category && !Array.from(transmissionSelect.options).some(option=>option.value === savedTransmission.category)){
+  ensureManageVehicleSelectValue(transmissionSelect, savedTransmission.category, "saved transmission category");
+}
+
+  if(!savedTransmission.category && vehicle.transmission){
+    const option = document.createElement("option");
+    option.value = "__legacy__";
+    option.textContent = "Unclassified saved value (preserve unless changed)";
+    option.selected = true;
+    transmissionSelect.appendChild(option);
+  }
+  const detailInput = document.getElementById("spec_transmission_detail");
+  if(detailInput) detailInput.value = savedTransmission.category ? savedTransmission.detail : (vehicle.transmission || "");
 
 }
 
@@ -2881,7 +3043,7 @@ if(driveTypeSelect){
 driveTypeSelect.innerHTML =
 `<option value="">Drive Type</option>`;
 
-driveTypes.forEach(item=>{
+mergeDriveTypeValues(driveTypes, DRIVE_TYPE_VALUES, vehicle.drive_type).forEach(item=>{
 
 const option =
 document.createElement("option");
@@ -2896,6 +3058,8 @@ option.selected=true;
 driveTypeSelect.appendChild(option);
 
 });
+ensureManageVehicleSelectValue(driveTypeSelect, vehicle.drive_type, "saved drive type");
+driveTypeSelect.value = vehicle.drive_type || "";
 
 }
 
@@ -2919,6 +3083,8 @@ option.selected=true;
 bodyTypeSelect.appendChild(option);
 
 });
+ensureManageVehicleSelectValue(bodyTypeSelect, vehicle.body_type, "saved body type");
+bodyTypeSelect.value = vehicle.body_type || "";
 
 }
 
@@ -2942,6 +3108,8 @@ option.selected=true;
 colourSelect.appendChild(option);
 
 });
+ensureManageVehicleSelectValue(colourSelect, vehicle.color, "saved colour");
+colourSelect.value = vehicle.color || "";
 
 }
 
@@ -2965,16 +3133,19 @@ option.selected = true;
 conditionSelect.appendChild(option);
 
 });
+ensureManageVehicleSelectValue(conditionSelect, vehicle.condition, "saved condition");
+conditionSelect.value = vehicle.condition || "";
 
 }
 
-vehicleCategorySelect.value =
-vehicle.vehicle_category ||
+const savedCategory = vehicle.vehicle_category ||
 (
 vehicle.commercial_vehicle
 ? "Commercial Vehicle"
 : "Passenger Vehicle"
 );
+ensureManageVehicleSelectValue(vehicleCategorySelect, savedCategory, "saved category");
+vehicleCategorySelect.value = savedCategory;
 
 const showCommercialCategory =
 vehicleCategorySelect.value ===
@@ -2990,7 +3161,7 @@ Select Category
 </option>
 `;
 
-commercialCategories.forEach(item=>{
+[...new Set([...commercialCategories, "Pickup", vehicle.commercial_category].filter(Boolean))].forEach(item=>{
 
 const option =
 document.createElement("option");
@@ -3006,6 +3177,9 @@ commercialCategorySelect.appendChild(option);
 
 });
 
+ensureManageVehicleSelectValue(commercialCategorySelect, vehicle.commercial_category, "saved commercial category");
+commercialCategorySelect.value = vehicle.commercial_category || "";
+
 const motorcycleTypeSelect =
 document.getElementById(
 "vehicle_motorcycle_type"
@@ -3020,7 +3194,7 @@ Select Motorcycle Type
 </option>
 `;
 
-[
+  [
 "Sport Bike",
 "Naked Bike",
 "Adventure Bike",
@@ -3069,8 +3243,9 @@ Select Cab Configuration
 "Extended Cab",
 "Double Cab",
 "Crew Cab",
-"Chassis Cab"
-].forEach(item=>{
+  "Chassis Cab",
+  vehicle.cab_configuration
+  ].filter(Boolean).filter((item, index, values)=>values.indexOf(item) === index).forEach(item=>{
 
 const option =
 document.createElement("option");
@@ -3100,123 +3275,8 @@ document.getElementById(
 "vehicle_towing_capacity"
 );
 
-if(payloadCapacitySelect){
-
-payloadCapacitySelect.innerHTML =
-`
-<option value="">
-Select Payload Capacity
-</option>
-`;
-
-[
-250,
-500,
-750,
-1000,
-1250,
-1500,
-1750,
-2000,
-2500,
-3000,
-3500,
-4000,
-4500,
-5000,
-6000,
-7000,
-8000,
-9000,
-10000,
-12000,
-15000,
-18000,
-20000,
-25000,
-30000
-].forEach(value=>{
-
-const option =
-document.createElement("option");
-
-option.value = value;
-option.textContent =
-`${value.toLocaleString()} kg`;
-
-if(
-Number(vehicle.payload_capacity_kg) === value ||
-Number(vehicle.payload_capacity) === value
-){
-
-option.selected = true;
-
-}
-
-payloadCapacitySelect.appendChild(option);
-
-});
-
-}
-
-if(towingCapacitySelect){
-
-towingCapacitySelect.innerHTML =
-`
-<option value="">
-Select Towing Capacity
-</option>
-`;
-
-[
-500,
-750,
-1000,
-1250,
-1500,
-1750,
-2000,
-2500,
-3000,
-3500,
-4000,
-4500,
-5000,
-6000,
-7000,
-8000,
-9000,
-10000,
-12000,
-15000,
-18000,
-20000,
-25000,
-30000,
-35000
-].forEach(value=>{
-
-const option =
-document.createElement("option");
-
-option.value = value;
-option.textContent =
-`${value.toLocaleString()} kg`;
-
-if(
-Number(vehicle.towing_capacity_kg) === value ||
-Number(vehicle.towing_capacity) === value
-){
-
-option.selected = true;
-
-}
-
-towingCapacitySelect.appendChild(option);
-
-});
-
-}
+if(payloadCapacitySelect) payloadCapacitySelect.value = vehicle.payload_capacity_kg ?? "";
+if(towingCapacitySelect) towingCapacitySelect.value = vehicle.towing_capacity_kg ?? "";
 
 commercialCategorySelect
 .closest("div")
@@ -3261,28 +3321,10 @@ String(vehicle.vat_included);
 
 }
 
-populateEvSelect(
-"ev_battery_capacity",
-batteryCapacities,
-vehicle.battery_capacity_kwh
-);
-
-populateEvSelect(
-"ev_range",
-evRanges,
-vehicle.battery_range_km
-);
-
-populateEvSelect(
-"ev_charging_time",
-chargingTimes,
-vehicle.charging_time_hours
-);
-
 const toggleEvFields = fuelType => {
 
 const showEvFields =
-supportsEvFields(fuelType);
+supportsEvFields(fuelType) || vehicle.is_electric === true || vehicle.is_hybrid === true || vehicle.is_plugin_hybrid === true;
 
 document.querySelectorAll(
 "[id^='ev_']"
@@ -3311,37 +3353,7 @@ vehicle.fuel_type
 const features =
 await getFeatures();
 
-let selectedFeatures = [];
-
-if(Array.isArray(vehicle.features)){
-
-selectedFeatures = vehicle.features;
-
-}
-else if(typeof vehicle.features === "string"){
-
-try{
-
-selectedFeatures =
-JSON.parse(vehicle.features);
-
-}
-catch{
-
-selectedFeatures =
-vehicle.features
-.split(",")
-.map(item=>item.trim())
-.filter(Boolean);
-
-}
-
-}
-
-selectedFeatures =
-selectedFeatures.map(
-item=>String(item).trim()
-);
+const selectedFeatures = parseVehicleFeatures(vehicle.features);
 
 featuresContainer.innerHTML = "";
 
@@ -3670,7 +3682,45 @@ updateCommercialCategoryVisibility();
 
 vehicleCategorySelect.addEventListener(
 "change",
-updateCommercialCategoryVisibility
+async ()=>{
+  updateCommercialCategoryVisibility();
+  if(manageVehicleDraftRestoring || manageCatalogApplying) return;
+  const selectedCategory = vehicleCategorySelect.value || null;
+  const currentMake = makeSelect.value;
+  const currentModel = modelSelect.value;
+  const currentVariant = variantSelect.value;
+  const makesForCategory = await getMakes(selectedCategory);
+  makeSelect.innerHTML = '<option value="">Select Make</option>';
+  makesForCategory.forEach(value=>{
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = value;
+    makeSelect.appendChild(option);
+  });
+  ensureManageVehicleSelectValue(makeSelect, currentMake, "saved make");
+  makeSelect.value = currentMake;
+  const modelsForCategory = await getModels(currentMake, selectedCategory);
+  modelSelect.innerHTML = '<option value="">Select Model</option>';
+  modelsForCategory.forEach(value=>{
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = value;
+    modelSelect.appendChild(option);
+  });
+  ensureManageVehicleSelectValue(modelSelect, currentModel, "saved model");
+  modelSelect.value = currentModel;
+  const variantsForCategory = await getVariants(currentMake, currentModel, selectedCategory);
+  variantSelect.innerHTML = '<option value="">Select Variant (Optional)</option>';
+  variantsForCategory.forEach(value=>{
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = value;
+    variantSelect.appendChild(option);
+  });
+  ensureManageVehicleSelectValue(variantSelect, currentVariant, "saved variant");
+  variantSelect.value = currentVariant;
+  await refreshManageHufaCatalog(vehicle);
+}
 );
 
 makeSelect.addEventListener(
@@ -3702,7 +3752,8 @@ selectedModel
 
 const models =
 await getModels(
-selectedMake
+ selectedMake,
+ vehicleCategorySelect.value || null
 );
 
 modelSelect.innerHTML =
@@ -3752,6 +3803,8 @@ Select Variant (Optional)
 
 variantSelect.value = "";
 
+await refreshManageHufaCatalog(vehicle);
+
 }
 );
 
@@ -3785,7 +3838,8 @@ selectedModel
 const vehicleVariants =
 await getVariants(
 selectedMake,
-selectedModel
+selectedModel,
+vehicleCategorySelect.value || null
 );
 
 variantSelect.innerHTML =
@@ -3821,8 +3875,13 @@ option
 
 });
 
+await refreshManageHufaCatalog(vehicle);
+
 }
 );
+
+bindManageCatalogFieldTracking();
+await refreshManageHufaCatalog(vehicle);
 
 }
 
@@ -3872,6 +3931,210 @@ select.appendChild(element);
 
 });
 
+}
+
+function manageCatalogStatus(message){
+  const status = document.getElementById("manageHufaCatalogStatus");
+  if(status) status.textContent = message;
+}
+
+function manageCatalogSetSelection(row, { apply = false } = {}){
+  manageSelectedHufaCatalog = row || null;
+  const id = document.getElementById("manageHufaCatalogId");
+  const code = document.getElementById("manageHufaCatalogCode");
+  const variant = document.getElementById("manageHufaCatalogVariant");
+  if(id) id.value = row?.id == null ? "" : String(row.id);
+  if(code) code.value = row?.vehicle_code || "";
+  if(row){
+    if(variant && Array.from(variant.options).some(option=>option.value === String(row.id))){
+      variant.value = String(row.id);
+    }
+    manageCatalogStatus(`Selected ${row.variant || "catalogue variant"}${row.vehicle_code ? ` · HUFA ${row.vehicle_code}` : ""} · ${row.year_active}.`);
+    if(apply) applyManageCatalogRow(row);
+  }
+}
+
+function applyManageCatalogRow(row){
+  if(!row) return;
+  const category = resolveHufaVehicleCategory(row, getVariantCategoryById(row.variant_id));
+  const transmission = classifyTransmission(row.transmission);
+  const values = {
+    vehicle_variant: row.variant,
+    vehicle_year: row.year_active,
+    spec_body_type: row.body_style,
+    spec_fuel_type: row.fuel_type,
+    spec_transmission: transmission.resolved ? transmission.category : null,
+    spec_transmission_detail: transmission.resolved ? transmission.detail : row.transmission,
+    spec_drive_type: row.drive_type,
+    spec_engine_capacity_cc: row.cc,
+    spec_power_kw: row.kw,
+    spec_engine_size_l: row.engine_size_l,
+    spec_torque_nm: row.torque_nm,
+    spec_cylinders: row.cylinders,
+    spec_turbocharged: row.turbocharged,
+    spec_fuel_consumption_l100: row.fuel_consumption_l100,
+    spec_co2_emissions_gkm: row.co2_emissions_gkm,
+    spec_fast_charge: row.fast_charging,
+    spec_is_electric: row.is_electric,
+    spec_is_hybrid: row.is_hybrid,
+    spec_is_plugin_hybrid: row.is_plugin_hybrid,
+    spec_doors: row.doors,
+    spec_seats: row.seats,
+    ev_battery_capacity: row.battery_capacity_kwh,
+    ev_range: row.battery_range_km,
+    ev_charging_time: row.charging_time_hours,
+    vehicle_commercial_category: row.commercial_category,
+    vehicle_cab_configuration: row.cab_configuration,
+    vehicle_payload_capacity: row.payload_capacity_kg,
+    vehicle_towing_capacity: row.towing_capacity_kg
+  };
+  manageCatalogApplying = true;
+  try{
+    if(category && !manageCatalogManualFields.has("vehicle_category")){
+      const categorySelect = document.getElementById("vehicle_category");
+      ensureManageVehicleSelectValue(categorySelect, category, "catalogue category");
+      if(categorySelect){ categorySelect.value = category; }
+      categorySelect?.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    for(const [id, raw] of Object.entries(values)){
+      if(raw === null || raw === undefined || manageCatalogManualFields.has(id)) continue;
+      const field = document.getElementById(id);
+      if(!field) continue;
+      let value = raw;
+      if(id === "spec_transmission" && !transmission.resolved) continue;
+      if(field.options){
+        ensureManageVehicleSelectValue(field, String(value), "catalogue value");
+      }
+      field.value = String(value);
+      manageCatalogWrittenFields.set(id, String(value));
+      if(id === "spec_fuel_type") field.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }finally{
+    manageCatalogApplying = false;
+  }
+}
+
+async function refreshManageHufaCatalog(vehicle = null, preferredCatalogId = ""){
+  const yearSelect = document.getElementById("manageHufaCatalogYear");
+  const variantSelect = document.getElementById("manageHufaCatalogVariant");
+  if(!yearSelect || !variantSelect) return;
+  const make = String(document.getElementById("vehicle_make")?.value || "").trim();
+  const model = String(document.getElementById("vehicle_model")?.value || "").trim();
+  const category = document.getElementById("vehicle_category")?.value || null;
+  const request = ++manageCatalogRequestSeq;
+  manageSelectedHufaCatalog = null;
+  document.getElementById("manageHufaCatalogId").value = "";
+  document.getElementById("manageHufaCatalogCode").value = "";
+  yearSelect.innerHTML = '<option value="">Select catalogue year</option>';
+  variantSelect.innerHTML = '<option value="">Select a year first</option>';
+  if(!make || !model){
+    manageCatalogStatus("Select a make and model to load catalogue years.");
+    return;
+  }
+  manageCatalogStatus("Loading catalogue years…");
+  let years = [];
+  try{ years = await getHufaCatalogYears(make, model); }catch(e){ years = []; }
+  if(request !== manageCatalogRequestSeq) return;
+  const savedYear = String(document.getElementById("vehicle_year")?.value || vehicle?.year || "");
+  const normalizedYears = [...new Set((years || []).map(Number).filter(Number.isFinite))];
+  for(const year of normalizedYears){
+    const option = document.createElement("option");
+    option.value = String(year);
+    option.textContent = String(year);
+    yearSelect.appendChild(option);
+  }
+  if(savedYear && !normalizedYears.includes(Number(savedYear))){
+    ensureManageVehicleSelectValue(yearSelect, savedYear, "saved year not in active catalogue");
+  }
+  const wantedYear = savedYear && Array.from(yearSelect.options).some(option=>option.value === savedYear)
+    ? savedYear
+    : "";
+  if(!normalizedYears.length){
+    manageCatalogStatus("No active HUFA catalogue years are available for this make and model. The saved year and variant remain available for manual editing.");
+    return;
+  }
+  if(!wantedYear){
+    manageCatalogStatus("Choose a catalogue year to load its variants.");
+    return;
+  }
+  yearSelect.value = wantedYear;
+  manageCatalogStatus(`Loading ${wantedYear} catalogue variants…`);
+  let rows = [];
+  try{ rows = await getHufaCatalogVariants(make, model, wantedYear); }catch(e){ rows = []; }
+  if(request !== manageCatalogRequestSeq) return;
+  if(category){
+    rows = rows.filter(row=>{
+      const resolved = resolveHufaVehicleCategory(row, getVariantCategoryById(row.variant_id));
+      return !resolved || resolved === category;
+    });
+  }
+  variantSelect.innerHTML = '<option value="">Select catalogue variant</option>';
+  rows.forEach(row=>{
+    const option = document.createElement("option");
+    option.value = String(row.id);
+    option.textContent = `${row.variant || "Variant"}${row.vehicle_code ? ` · HUFA ${row.vehicle_code}` : ""}`;
+    variantSelect.appendChild(option);
+  });
+  const savedVariant = String(document.getElementById("vehicle_variant")?.value || vehicle?.variant || "");
+  const matchingRows = rows.filter(row=>String(row.variant || "") === savedVariant);
+  const restoredRow = preferredCatalogId
+    ? rows.find(row=>String(row.id) === String(preferredCatalogId))
+    : matchingRows.length === 1 ? matchingRows[0] : null;
+  if(restoredRow){
+    manageCatalogSetSelection(restoredRow, { apply: false });
+  }else if(rows.length){
+    manageCatalogStatus("Choose the matching variant. Existing listing fields have not been changed.");
+  }else{
+    manageCatalogStatus("No catalogue variants were found for this year. Existing values remain available for manual editing.");
+  }
+}
+
+function bindManageCatalogFieldTracking(){
+  const root = document.getElementById("manageVehicleRoot");
+  if(!root || root.dataset.catalogTrackingBound === "true") return;
+  root.dataset.catalogTrackingBound = "true";
+  root.addEventListener("input", event=>{
+    const field = event.target;
+    if(manageCatalogApplying || manageVehicleDraftRestoring || !field?.id) return;
+    manageCatalogManualFields.add(field.id);
+  });
+  root.addEventListener("change", event=>{
+    const field = event.target;
+    if(manageCatalogApplying || manageVehicleDraftRestoring || !field?.id) return;
+    manageCatalogManualFields.add(field.id);
+    if(field.id === "vehicle_make" || field.id === "vehicle_model" || field.id === "vehicle_category"){
+      refreshManageHufaCatalog().catch(()=>{});
+    }
+    if(field.id === "vehicle_year"){
+      const yearSelect = document.getElementById("manageHufaCatalogYear");
+      if(yearSelect && Array.from(yearSelect.options).some(option=>option.value === field.value)){
+        yearSelect.value = field.value;
+        refreshManageHufaCatalog().catch(()=>{});
+      }
+    }
+  });
+  document.getElementById("manageHufaCatalogYear")?.addEventListener("change", ()=>{
+    manageCatalogManualFields.add("vehicle_year");
+    const year = document.getElementById("manageHufaCatalogYear")?.value || "";
+    if(year) document.getElementById("vehicle_year").value = year;
+    refreshManageHufaCatalog().catch(()=>{});
+  });
+  document.getElementById("manageHufaCatalogVariant")?.addEventListener("change", ()=>{
+    const id = document.getElementById("manageHufaCatalogVariant")?.value;
+    if(!id){
+      manageSelectedHufaCatalog = null;
+      document.getElementById("manageHufaCatalogId").value = "";
+      document.getElementById("manageHufaCatalogCode").value = "";
+      return;
+    }
+    const make = document.getElementById("vehicle_make")?.value || "";
+    const model = document.getElementById("vehicle_model")?.value || "";
+    const year = document.getElementById("manageHufaCatalogYear")?.value || "";
+    getHufaCatalogVariants(make, model, year).then(rows=>{
+      const row = rows.find(item=>String(item.id) === String(id));
+      if(row) manageCatalogSetSelection(row, { apply: true });
+    }).catch(()=>{});
+  });
 }
 
 function renderVehicleSpecifications(vehicle){
@@ -3950,6 +4213,8 @@ class="w-full rounded-xl border border-[#E2E8F0] py-3 px-4"
 Transmission
 </option>
 </select>
+<label class="block mt-3 mb-1 text-sm font-semibold" for="spec_transmission_detail">Gearbox detail</label>
+<input id="spec_transmission_detail" type="text" maxlength="120" class="w-full rounded-xl border border-[#E2E8F0] py-3 px-4" placeholder="Exact gearbox description" />
 </div>
 
 <div>
@@ -4041,11 +4306,12 @@ py-3 px-4
 ${[
   ["engine_size_l", "Engine Size (L)"], ["torque_nm", "Torque (Nm)"],
   ["cylinders", "Cylinders"], ["fuel_consumption_l100", "Fuel Consumption (L/100 km)"],
-  ["co2_emissions_gkm", "CO₂ Emissions (g/km)"], ["electric_range_km", "Electric Range (km)"]
-].filter(([key]) => vehicle[key] !== null && vehicle[key] !== undefined && vehicle[key] !== "" && Number.isFinite(Number(vehicle[key])) && Number(vehicle[key]) >= 0).map(([key, label]) => `<div><label class="block mb-1 text-sm font-semibold" for="spec_${key}">${label}</label><input id="spec_${key}" type="number" min="0" step="any" value="${vehicle[key]}" class="w-full rounded-xl border border-[#E2E8F0] py-3 px-4" /></div>`).join("")}
+  ["co2_emissions_gkm", "CO₂ Emissions (g/km)"]
+].map(([key, label]) => `<div><label class="block mb-1 text-sm font-semibold" for="spec_${key}">${label}</label><input id="spec_${key}" type="number" min="0" step="any" value="${vehicle[key] ?? ""}" class="manage-field" /></div>`).join("")}
 
-${vehicle.turbocharged === true ? '<label class="flex items-center gap-2 text-sm font-semibold"><input id="spec_turbocharged" type="checkbox" checked /> Turbocharged</label>' : ""}
-${vehicle.fast_charge === true ? '<label class="flex items-center gap-2 text-sm font-semibold"><input id="spec_fast_charge" type="checkbox" checked /> Fast Charging</label>' : ""}
+<div><label class="block mb-1 text-sm font-semibold" for="spec_turbocharged">Turbocharged</label><select id="spec_turbocharged" class="manage-field"><option value="" ${vehicle.turbocharged == null ? "selected" : ""}>Unknown / not specified</option><option value="true" ${vehicle.turbocharged === true ? "selected" : ""}>Yes</option><option value="false" ${vehicle.turbocharged === false ? "selected" : ""}>No</option></select></div>
+<div><label class="block mb-1 text-sm font-semibold" for="spec_fast_charge">Fast Charging</label><select id="spec_fast_charge" class="w-full rounded-xl border border-[#E2E8F0] py-3 px-4"><option value="">Unknown / Not specified</option><option value="true">Yes</option><option value="false">No</option></select></div>
+${[["is_electric", "Electric powertrain flag"], ["is_hybrid", "Hybrid powertrain flag"], ["is_plugin_hybrid", "Plug-in hybrid powertrain flag"]].map(([key, label]) => `<div><label class="block mb-1 text-sm font-semibold" for="spec_${key}">${label}</label><select id="spec_${key}" class="w-full rounded-xl border border-[#E2E8F0] py-3 px-4"><option value="">Unknown / Not specified</option><option value="true">Yes</option><option value="false">No</option></select></div>`).join("")}
 
 <div>
 
@@ -4141,15 +4407,10 @@ These fields are only displayed for Electric, Hybrid and Plug-in Hybrid vehicles
 Battery Capacity
 </label>
 
-<select
+<input
 id="ev_battery_capacity"
-class="w-full rounded-xl border border-[#E2E8F0] py-3 px-4">
-
-<option value="">
-Select Battery Capacity
-</option>
-
-</select>
+type="number" min="0" step="any" value="${vehicle.battery_capacity_kwh ?? ""}"
+class="w-full rounded-xl border border-[#E2E8F0] py-3 px-4" placeholder="Battery Capacity (kWh)" />
 
 </div>
 
@@ -4159,15 +4420,10 @@ Select Battery Capacity
 Battery Range
 </label>
 
-<select
+<input
 id="ev_range"
-class="w-full rounded-xl border border-[#E2E8F0] py-3 px-4">
-
-<option value="">
-Select Battery Range
-</option>
-
-</select>
+type="number" min="0" step="any" value="${vehicle.battery_range_km ?? ""}"
+class="w-full rounded-xl border border-[#E2E8F0] py-3 px-4" placeholder="Battery Range (km)" />
 
 </div>
 
@@ -4177,15 +4433,10 @@ Select Battery Range
 Charging Time
 </label>
 
-<select
+<input
 id="ev_charging_time"
-class="w-full rounded-xl border border-[#E2E8F0] py-3 px-4">
-
-<option value="">
-Select Charging Time
-</option>
-
-</select>
+type="number" min="0" step="any" value="${vehicle.charging_time_hours ?? ""}"
+class="w-full rounded-xl border border-[#E2E8F0] py-3 px-4" placeholder="Charging Time (Hours)" />
 
 </div>
 
@@ -4199,6 +4450,16 @@ Select Charging Time
 
 `
 );
+
+for(const [id, value] of [
+  ["spec_fast_charge", vehicle.fast_charge],
+  ["spec_is_electric", vehicle.is_electric],
+  ["spec_is_hybrid", vehicle.is_hybrid],
+  ["spec_is_plugin_hybrid", vehicle.is_plugin_hybrid]
+]){
+  const field = document.getElementById(id);
+  if(field){ field.value = value === null || value === undefined ? "" : String(value); }
+}
 
 }
 
@@ -4209,19 +4470,10 @@ document.getElementById(
 "manageVehicleRoot"
 );
 
-const specificationsGrid =
-root.lastElementChild?.querySelector(
-".grid"
-);
-
-if(!specificationsGrid){
-return;
-}
-
-specificationsGrid.insertAdjacentHTML(
+root.insertAdjacentHTML(
 "beforeend",
 `
-<div class="md:col-span-2 mt-8">
+<section class="manage-vehicle-section"><div class="manage-vehicle-section-body"><div class="mt-8">
 
 <div class="
 flex
@@ -4301,7 +4553,7 @@ gap-3
 
 </div>
 
-</div>
+</div></div></section>
 `
 );
 
@@ -6192,6 +6444,35 @@ const value = Number(raw);
 return Number.isFinite(value) && value >= 0 ? value : null;
 }
 
+function manageVehicleIntegerValue(id){
+return parseNullableVehicleInteger(document.getElementById(id)?.value).value;
+}
+
+function manageVehicleOptionalBoolean(id){
+  const raw = document.getElementById(id)?.value;
+  if(raw === "true") return true;
+  if(raw === "false") return false;
+  return null;
+}
+
+/* These catalogue-only fields are not columns on public.vehicles.
+   Keep a final boundary at the listing write in case the form payload
+   is extended or modified later. */
+const MANAGE_VEHICLE_UNSUPPORTED_LISTING_FIELDS = [
+  "electric_range_km",
+  "powertrain_type",
+  "charge_port",
+  "charge_port_location"
+];
+
+function manageVehicleListingPayload(payload){
+  const listingPayload = { ...payload };
+  for(const field of MANAGE_VEHICLE_UNSUPPORTED_LISTING_FIELDS){
+    delete listingPayload[field];
+  }
+  return listingPayload;
+}
+
 window.saveVehicleChanges =
 async function(){
 
@@ -6238,6 +6519,49 @@ if(workspaceBoot !== manageVehicleBootSeq || !document.body.contains(savingRoot)
   return;
 }
 
+const priceRaw = String(document.getElementById("vehicle_price")?.value ?? "").trim();
+const validatedPrice = priceRaw === "" ? NaN : Number(priceRaw);
+if(!Number.isFinite(validatedPrice) || validatedPrice <= 0 || validatedPrice > 50000000){
+  await saveManageVehicleEditDraftNow();
+  document.getElementById("vehicle_price")?.focus();
+  alert("Enter a vehicle price greater than zero and no more than R 50,000,000. Your edit draft is preserved.");
+  return;
+}
+
+const provinceValue = document.getElementById("vehicle_province")?.value || "";
+const cityValue = document.getElementById("vehicle_city")?.value || "";
+if(!provinceValue || !cityValue){
+  await saveManageVehicleEditDraftNow();
+  const invalidLocationControl = document.getElementById(!provinceValue ? "vehicle_province" : "vehicle_city");
+  invalidLocationControl?.focus();
+  alert("Select a province and city before saving. Your edit draft is preserved.");
+  return;
+}
+
+const integerValidation = validateVehicleIntegerFields([
+  { id: "vehicle_year", label: "Year", value: document.getElementById("vehicle_year")?.value },
+  { id: "vehicle_mileage", label: "Mileage", value: document.getElementById("vehicle_mileage")?.value },
+  { id: "vehicle_owners", label: "Owners", value: document.getElementById("vehicle_owners")?.value },
+  { id: "vehicle_payload_capacity", label: "Payload capacity", value: document.getElementById("vehicle_payload_capacity")?.value },
+  { id: "vehicle_towing_capacity", label: "Towing capacity", value: document.getElementById("vehicle_towing_capacity")?.value },
+  { id: "spec_seats", label: "Seats", value: document.getElementById("spec_seats")?.value },
+  { id: "spec_doors", label: "Doors", value: document.getElementById("spec_doors")?.value },
+  { id: "spec_engine_capacity_cc", label: "Engine capacity", value: document.getElementById("spec_engine_capacity_cc")?.value },
+  { id: "spec_power_kw", label: "Power output", value: document.getElementById("spec_power_kw")?.value },
+  { id: "spec_torque_nm", label: "Torque", value: document.getElementById("spec_torque_nm")?.value },
+  { id: "spec_cylinders", label: "Cylinders", value: document.getElementById("spec_cylinders")?.value },
+  { id: "spec_co2_emissions_gkm", label: "CO₂ emissions", value: document.getElementById("spec_co2_emissions_gkm")?.value },
+  { id: "ev_range", label: "Battery range", value: document.getElementById("ev_range")?.value }
+]);
+if(!integerValidation.valid){
+  await saveManageVehicleEditDraftNow();
+  if(savingRoot){ savingRoot.inert = false; }
+  const invalidControl = document.getElementById(integerValidation.field.id);
+  invalidControl?.focus();
+  alert(`Enter a whole number for ${integerValidation.field.label}; decimals are not allowed. Your edit draft is preserved.`);
+  return;
+}
+
 const {
 data:existingVehicle,
 error:existingVehicleError
@@ -6250,8 +6574,10 @@ title,
 make,
 model,
 variant,
+transmission,
 province,
 city,
+location,
 price,
 original_price,
 is_price_reduced,
@@ -6275,12 +6601,7 @@ Number(
 existingVehicle?.price || 0
 );
 
-const newPrice =
-Number(
-document.getElementById(
-"vehicle_price"
-)?.value || 0
-);
+const newPrice = validatedPrice;
 
 const priceChanged =
 newPrice !== currentPrice;
@@ -6317,26 +6638,13 @@ existingVehicle?.title
 ""
 ),
 
-price:
-parseFloat(
-document.getElementById(
-"vehicle_price"
-)?.value
-) || 0,
+price: validatedPrice,
 
 year:
-Number(
-document.getElementById(
-"vehicle_year"
-)?.value || 0
-),
+manageVehicleIntegerValue("vehicle_year"),
 
 mileage:
-Number(
-document.getElementById(
-"vehicle_mileage"
-)?.value || 0
-),
+manageVehicleIntegerValue("vehicle_mileage"),
 
 make:
 document.getElementById(
@@ -6398,6 +6706,18 @@ document.getElementById(
 .filter(Boolean)
 .join(", "),
 
+service_history: manageVehicleOptionalBoolean("vehicle_service_history"),
+accident_free: manageVehicleOptionalBoolean("vehicle_accident_free"),
+roadworthy_certificate: manageVehicleOptionalBoolean("vehicle_roadworthy_certificate"),
+ownership_verified: manageVehicleOptionalBoolean("vehicle_ownership_verified"),
+certified_pre_owned: manageVehicleOptionalBoolean("vehicle_certified_pre_owned"),
+warranty_included: manageVehicleOptionalBoolean("vehicle_warranty_included"),
+warranty_expiry_date: manageVehicleOptionalBoolean("vehicle_warranty_included") === false ? null : (document.getElementById("vehicle_warranty_expiry_date")?.value || null),
+service_plan_included: manageVehicleOptionalBoolean("vehicle_service_plan_included"),
+service_plan_expiry_date: manageVehicleOptionalBoolean("vehicle_service_plan_included") === false ? null : (document.getElementById("vehicle_service_plan_expiry_date")?.value || null),
+maintenance_plan_included: manageVehicleOptionalBoolean("vehicle_maintenance_plan_included"),
+maintenance_plan_expiry_date: manageVehicleOptionalBoolean("vehicle_maintenance_plan_included") === false ? null : (document.getElementById("vehicle_maintenance_plan_expiry_date")?.value || null),
+
 vehicle_category:
 document.getElementById(
 "vehicle_category"
@@ -6417,7 +6737,7 @@ document.getElementById(
 ? document.getElementById(
 "vehicle_motorcycle_type"
 )?.value || ""
-: "",
+: null,
 
 commercial_vehicle:
 document.getElementById(
@@ -6428,30 +6748,26 @@ commercial_category:
 document.getElementById(
 "vehicle_category"
 )?.value === "Commercial Vehicle"
-? document.getElementById(
+? (document.getElementById(
 "vehicle_commercial_category"
-)?.value || ""
-: "",
+)?.value || null)
+: null,
 
 cab_configuration:
 document.getElementById(
 "vehicle_category"
 )?.value === "Commercial Vehicle"
-? document.getElementById(
+? (document.getElementById(
 "vehicle_cab_configuration"
-)?.value || ""
-: "",
+)?.value || null)
+: null,
 
 payload_capacity_kg:
 document.getElementById(
 "vehicle_category"
 )?.value === "Commercial Vehicle"
 ? (
-parseInt(
-document.getElementById(
-"vehicle_payload_capacity"
-)?.value
-) || null
+manageVehicleIntegerValue("vehicle_payload_capacity")
 )
 : null,
 
@@ -6460,11 +6776,7 @@ document.getElementById(
 "vehicle_category"
 )?.value === "Commercial Vehicle"
 ? (
-parseInt(
-document.getElementById(
-"vehicle_towing_capacity"
-)?.value
-) || null
+manageVehicleIntegerValue("vehicle_towing_capacity")
 )
 : null,
 
@@ -6478,10 +6790,9 @@ document.getElementById(
 "spec_fuel_type"
 )?.value || "",
 
-transmission:
-document.getElementById(
-"spec_transmission"
-)?.value || "",
+  transmission: document.getElementById("spec_transmission")?.value === "__legacy__"
+    ? (existingVehicle?.transmission || document.getElementById("spec_transmission_detail")?.value || "")
+    : formatTransmission(document.getElementById("spec_transmission")?.value, document.getElementById("spec_transmission_detail")?.value),
 
 drive_type:
 document.getElementById(
@@ -6499,18 +6810,10 @@ document.getElementById(
 )?.value || "",
 
 seats:
-parseInt(
-document.getElementById(
-"spec_seats"
-)?.value
-) || null,
+manageVehicleIntegerValue("spec_seats"),
 
 doors:
-parseInt(
-document.getElementById(
-"spec_doors"
-)?.value
-) || null,
+manageVehicleIntegerValue("spec_doors"),
 
 condition:
 document.getElementById(
@@ -6518,49 +6821,29 @@ document.getElementById(
 )?.value || "",
 
 engine_capacity_cc:
-parseInt(
-document.getElementById(
-"spec_engine_capacity_cc"
-)?.value
-) || null,
+manageVehicleIntegerValue("spec_engine_capacity_cc"),
 
 power_kw:
-parseInt(
-document.getElementById(
-"spec_power_kw"
-)?.value
-) || null,
+manageVehicleIntegerValue("spec_power_kw"),
 
 engine_size_l: manageVehicleOptionalNumber("spec_engine_size_l"),
-torque_nm: manageVehicleOptionalNumber("spec_torque_nm"),
-cylinders: manageVehicleOptionalNumber("spec_cylinders"),
-turbocharged: document.getElementById("spec_turbocharged")?.checked === true,
+torque_nm: manageVehicleIntegerValue("spec_torque_nm"),
+cylinders: manageVehicleIntegerValue("spec_cylinders"),
+turbocharged: manageVehicleOptionalBoolean("spec_turbocharged"),
 fuel_consumption_l100: manageVehicleOptionalNumber("spec_fuel_consumption_l100"),
-co2_emissions_gkm: manageVehicleOptionalNumber("spec_co2_emissions_gkm"),
-electric_range_km: manageVehicleOptionalNumber("spec_electric_range_km"),
-fast_charge: document.getElementById("spec_fast_charge")?.checked === true,
-
-vin:
-document.getElementById(
-"spec_vin"
-)?.value || "",
+co2_emissions_gkm: manageVehicleIntegerValue("spec_co2_emissions_gkm"),
+fast_charge: manageVehicleOptionalBoolean("spec_fast_charge"),
+is_electric: manageVehicleOptionalBoolean("spec_is_electric"),
+is_hybrid: manageVehicleOptionalBoolean("spec_is_hybrid"),
+is_plugin_hybrid: manageVehicleOptionalBoolean("spec_is_plugin_hybrid"),
 
 owners: ownersValue,
 
-finance_available:
-document.getElementById(
-"vehicle_finance_available"
-)?.value === "true",
+finance_available: manageVehicleOptionalBoolean("vehicle_finance_available"),
 
-price_negotiable:
-document.getElementById(
-"vehicle_price_negotiable"
-)?.value === "true",
+price_negotiable: manageVehicleOptionalBoolean("vehicle_price_negotiable"),
 
-vat_included:
-document.getElementById(
-"vehicle_vat_included"
-)?.value === "true",
+vat_included: manageVehicleOptionalBoolean("vehicle_vat_included"),
 
 status:
 (
@@ -6573,78 +6856,13 @@ existingVehicle?.status
 "active"
 ),
 
-battery_capacity_kwh:
-parseFloat(
-(
-document.getElementById(
-"ev_battery_capacity"
-)?.value || ""
-).replace(/[^\d.]/g,"")
-) || null,
+battery_capacity_kwh: manageVehicleOptionalNumber("ev_battery_capacity"),
 
-battery_range_km:
-parseFloat(
-(
-document.getElementById(
-"ev_range"
-)?.value || ""
-).replace(/[^\d.]/g,"")
-) || null,
+battery_range_km: manageVehicleIntegerValue("ev_range"),
 
-charging_time_hours:
-parseFloat(
-(
-document.getElementById(
-"ev_charging_time"
-)?.value || ""
-).replace(/[^\d.]/g,"")
-) || null,
+charging_time_hours: manageVehicleOptionalNumber("ev_charging_time"),
 
-is_electric:
-document.getElementById(
-"spec_fuel_type"
-)?.value === "Electric",
-
-is_hybrid:
-[
-"Hybrid",
-"Plug-in Hybrid"
-].includes(
-document.getElementById(
-"spec_fuel_type"
-)?.value || ""
-),
-
-is_plugin_hybrid:
-document.getElementById(
-"spec_fuel_type"
-)?.value === "Plug-in Hybrid",
-
-vehicle_category:
-document.getElementById(
-"vehicle_category"
-)?.value || "",
-
-features:
-[
-...new Set(
-
-Array.from(
-
-document.querySelectorAll(
-"#vehicle_features_container input[type='checkbox']:checked"
-)
-
-)
-
-.map(
-item=>String(item.value).trim()
-)
-
-.filter(Boolean)
-
-)
-],
+features: serializeVehicleFeatures(collectManageVehicleEditDraftFeatures()),
 
 original_price:
 priceReduced
@@ -6687,7 +6905,7 @@ priceReduced
 const { error } =
 await supabase
 .from("vehicles")
-.update(payload)
+.update(manageVehicleListingPayload(payload))
 .eq("id",vehicleId)
 .eq("seller_id",user.id)
 .select("id")
@@ -6832,6 +7050,11 @@ return;
 const existingImages =
 vehicle.images || [];
 
+if(existingImages.length + files.length > MAX_MANAGE_VEHICLE_IMAGES){
+  alert(`You can have up to ${MAX_MANAGE_VEHICLE_IMAGES} vehicle images. Remove an image before adding more.`);
+  return;
+}
+
 const uploadedUrls = [];
 
 for(const file of files){
@@ -6851,8 +7074,16 @@ continue;
 
 }
 
+let uploadFile;
+try{
+  uploadFile = (await optimizeVehicleImage(file)) || file;
+}catch(imageOptimizationError){
+  console.warn("Vehicle image optimization skipped", imageOptimizationError);
+  uploadFile = file;
+}
+
 const extension =
-file.name.split(".").pop();
+uploadFile.name.split(".").pop();
 
 const fileName =
 `${vehicleId}/${Date.now()}-${Math.random()
@@ -6868,7 +7099,7 @@ await supabase
 .from("vehicle-images")
 .upload(
 fileName,
-file
+uploadFile
 );
 
 if(uploadError){

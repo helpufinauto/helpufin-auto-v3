@@ -5,11 +5,13 @@ import { parseIntent } from "../js/aiEngine.js";
 import { calculateMonthly } from "../js/financeEngine.js";
 import { mapToBrowseFilters, searchVehicles } from "../js/searchAdapter.js";
 import { setParams } from "../js/urlState.js";
-import { parseSearchIntent, getSmartSuggestions } from "../js/searchIntent.js";
+import { parseSearchIntent } from "../js/searchIntent.js";
+import { DRIVE_TYPE_VALUES, buildDriveSearchFilters, getDriveTypeSuggestions } from "../js/driveType.js";
+import { getSearchSuggestions } from "../js/searchSuggestions.js";
 import { renderVehicleCard, renderVehicleCardSkeletons } from "./vehicleCard.js";
 import { getCardDetailLevel } from "../js/cardDetailPreference.js";
 import { getHomepageInventory, getHomepageInventoryOptions, getHomepageContextualCounts, getHomepageOwnerNewPreviewBranches, combineHomepageOwnerNewPreviewResults } from "../js/homepageInventory.js";
-import { getMakes, getModels, initializeCatalog } from "../js/catalog.js";
+import { getMakes, getModels, getVariants, initializeCatalog } from "../js/catalog.js";
 
 /* ==========================
 PHASE 4: PREMIUM HOMEPAGE SEARCH
@@ -18,7 +20,9 @@ PHASE 4: PREMIUM HOMEPAGE SEARCH
 let debounceTimer;
 let activeIndex = -1;
 let suggestionItems = [];
+let suggestionRequestId = 0;
 let isMouseOver = false;
+let suggestionViewportListenersBound = false;
 let searchTokens = [];
 let vehicleCountCache = {};
 
@@ -203,6 +207,7 @@ export function SearchBar(){
 <div class="relative w-full mx-auto">
 
   <!-- SEARCH BAR -->
+  <div class="home-search-anchor">
   <div class="flex items-stretch min-h-[40px] bg-white rounded-[8px] px-2.5 py-0.5 flex-wrap shadow-sm border border-slate-100">
     <div class="flex-1 flex flex-wrap items-center gap-2 min-w-0">
       <div id="tokenContainer" class="hidden flex flex-wrap items-center gap-1"></div>
@@ -220,6 +225,8 @@ export function SearchBar(){
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
     </button>
     <button id="go" class="h-[28px] px-2 bg-[#E48A2F] text-white text-[12px] font-semibold rounded-[6px] hover:brightness-105 transition min-w-[80px] shrink-0">Search Vehicles</button>
+  </div>
+  <div id="suggestions" class="absolute left-0 right-0 hidden mt-1 z-50 bg-white rounded-[12px] shadow-[0_12px_36px_rgba(15,23,42,0.1)] overflow-hidden border border-slate-100" style="max-height:360px;overflow-y:auto"></div>
   </div>
 
   <!-- Existing selected-token nodes move below the search row on mobile. -->
@@ -304,9 +311,6 @@ export function SearchBar(){
       </footer>
     </section>
   </div>
-
-  <!-- SUGGESTIONS -->
-  <div id="suggestions" class="absolute left-0 right-0 hidden mt-1 z-50 bg-white rounded-[12px] shadow-[0_12px_36px_rgba(15,23,42,0.1)] overflow-hidden border border-slate-100" style="max-height:360px;overflow-y:auto"></div>
 
   <!-- PREVIEW -->
   <div id="homepagePreview" class="hidden mt-3">
@@ -423,6 +427,7 @@ function injectMakeSelectorStyles(){
 function init(){
   injectMakeSelectorStyles();
   injectMobileFilterStyles();
+  bindSuggestionViewportListeners();
   fillMakes();
   injectMakeSelectorStyles();
   bindEvents();
@@ -437,6 +442,43 @@ function init(){
      count:"exact", head:true ? that mode never returns rows, so it
      could never populate vehicleCountCache. It was a wasted network
      request on every homepage load with zero effect. */
+}
+
+/* Keep the homepage autocomplete attached to its input row and within the
+   currently visible viewport (including mobile keyboard viewport changes).
+   This only adjusts presentation; suggestion content and ordering are unchanged. */
+function positionHomeSuggestions(){
+  const box = document.getElementById("suggestions");
+  const anchor = box?.parentElement;
+  if(!box || !anchor || box.classList.contains("hidden")) return;
+
+  const viewport = window.visualViewport;
+  const viewportTop = viewport?.offsetTop || 0;
+  const viewportBottom = viewportTop + (viewport?.height || window.innerHeight);
+  const rect = anchor.getBoundingClientRect();
+  const below = Math.max(0, viewportBottom - rect.bottom - 12);
+  const above = Math.max(0, rect.top - viewportTop - 12);
+  const openAbove = below < Math.min(box.scrollHeight, 180) && above > below;
+
+  anchor.classList.toggle("suggestions-above", openAbove);
+  box.style.maxHeight = `${Math.floor(Math.min(360, openAbove ? above : below))}px`;
+  box.style.overflowY = "auto";
+  box.style.overscrollBehavior = "contain";
+}
+
+function bindSuggestionViewportListeners(){
+  if(suggestionViewportListenersBound) return;
+  suggestionViewportListenersBound = true;
+
+  const schedule = ()=>{
+    if(document.getElementById("suggestions")?.classList.contains("hidden")) return;
+    requestAnimationFrame(positionHomeSuggestions);
+  };
+
+  window.addEventListener("resize", schedule, { passive:true });
+  window.addEventListener("scroll", schedule, { passive:true, capture:true });
+  window.visualViewport?.addEventListener("resize", schedule, { passive:true });
+  window.visualViewport?.addEventListener("scroll", schedule, { passive:true });
 }
 
 function injectMobileFilterStyles(){
@@ -718,6 +760,8 @@ function bindEvents(){
     if(e.key === "Backspace" && !input.value && searchTokens.length) {
       e.preventDefault(); searchTokens.pop(); renderTokens(); updatePreview(); return;
     }
+    if(e.key === "Enter" && activeIndex >= 0 && suggestionItems[activeIndex]) { e.preventDefault(); suggestionItems[activeIndex].click(); return; }
+    if(e.key === "Enter") { e.preventDefault(); submit(); return; }
     if(!suggestionItems.length) return;
     if(e.key === "ArrowDown") { e.preventDefault(); activeIndex = (activeIndex + 1) % suggestionItems.length; updateActiveItem(); }
     if(e.key === "ArrowUp") { e.preventDefault(); activeIndex = (activeIndex - 1 + suggestionItems.length) % suggestionItems.length; updateActiveItem(); }
@@ -733,8 +777,6 @@ function bindEvents(){
       if(label && input) input.value = label;
       return;
     }
-    if(e.key === "Enter" && activeIndex >= 0) { e.preventDefault(); suggestionItems[activeIndex].click(); return; }
-    if(e.key === "Enter") submit();
     if(e.key === "Escape") box?.classList.add("hidden");
   });
 
@@ -817,15 +859,15 @@ function getCount(type, value) {
 INSTANT LOCAL VALUES (always available, cached)
 ========================== */
 
-async function getLocalFilterValues(query) {
+async function getLocalFilterValues(query, availableMakes = null) {
   const q = query.toLowerCase().trim();
   if(!q || q.length < 1) return [];
   const results = [];
   const seen = new Set();
 
   // Catalog makes (authoritative, loaded via initializeCatalog in init())
-  let catalogMakes = [];
-  try { catalogMakes = await getMakes(); } catch(e) { catalogMakes = []; }
+  let catalogMakes = availableMakes || [];
+  if(!availableMakes){ try { catalogMakes = await getMakes(); } catch(e) { catalogMakes = []; } }
 
   // Makes - prefix first, then contains
   MAKES.forEach(m => {
@@ -887,10 +929,10 @@ async function getLocalFilterValues(query) {
   ["Petrol","Diesel","Hybrid","Plug-In Hybrid","Electric"].forEach(t => { if(t.toLowerCase().includes(q) && !seen.has("fuel:" + t)) { seen.add("fuel:" + t); results.push({ type: "fuel", value: t, label: t }); } });
 
   // Transmission
-  ["Automatic","Manual"].forEach(t => { if(t.toLowerCase().includes(q) && !seen.has("trans:" + t)) { seen.add("trans:" + t); results.push({ type: "trans", value: t, label: t }); } });
+  ["Automatic","Manual","DHT","DCT","7DCT","CVT","E-CVT","5-speed","6-speed","8-speed"].forEach(t => { if(t.toLowerCase().includes(q) && !seen.has("trans:" + t)) { seen.add("trans:" + t); results.push({ type: "trans", value: t, label: t }); } });
 
   // Drive
-  ["FWD","RWD","AWD","4x4","4WD"].forEach(t => { if(t.toLowerCase().includes(q) && !seen.has("drive:" + t)) { seen.add("drive:" + t); results.push({ type: "drive", value: t === "4x4" || t === "4WD" ? "AWD" : t, label: t }); } });
+  DRIVE_TYPE_VALUES.forEach(t => { if(t.toLowerCase().includes(q) && !seen.has("drive:" + t)) { seen.add("drive:" + t); results.push({ type: "drive", value: t, label: t }); } });
 
   // Colours
   ["White","Black","Silver","Grey","Blue","Red","Green","Brown","Beige","Orange","Yellow","Gold","Purple","Maroon","Navy"].forEach(t => {
@@ -931,47 +973,33 @@ RUN SUGGESTIONS (instant, uses local cache first)
 ========================== */
 
 async function runLightSuggestions(query) {
+  const requestId = ++suggestionRequestId;
   const box = document.getElementById("suggestions");
   if(!box) return;
+  const currentQueryMatches = () =>
+    requestId === suggestionRequestId &&
+    document.getElementById("q")?.value?.trim().toLowerCase() === String(query || "").toLowerCase();
 
   /* SINGLE ACTIVE FILTER CONTROL: typing/focusing the search input
      closes any open capsule dropdown (and vice versa) so only one
      filter interaction is ever visible at a time. */
   closeAllCapsules();
 
-  /* ?? SMART INTENT SUGGESTIONS (local, instant, ADDITIVE)
-     Generated from the shared intent layer (js/searchIntent.js)
-     using the cached catalog makes. The existing local filter
-     suggestions below remain completely untouched. */
-  let catalogMakes = [];
-  try { catalogMakes = await getMakes(); } catch(e) { catalogMakes = []; }
-  const smart = getSmartSuggestions(query || "", { makes: catalogMakes });
-
-  if(!query || query.length < 1) {
-    /* Focus with empty input now shows popular smart searches
-       (previously the dropdown stayed hidden) */
-    if(!smart.length) { box.classList.add("hidden"); box.innerHTML = ""; suggestionItems = []; return; }
-    renderSuggestionRows(box, smart.slice(0, 6), "");
-    return;
-  }
-
-  // Use local data first for INSTANT results, upgrade with async if possible
-  let predictions = await getLocalFilterValues(query);
-
-  /* Merge: smart suggestions first, then the existing local values
-     (deduped by label). No existing suggestion is removed. */
-  const merged = [...smart];
-  const seenLabels = new Set(smart.map(s => String(s.label).toLowerCase()));
-  predictions.forEach(p => {
-    if(!seenLabels.has(String(p.label).toLowerCase())) {
-      seenLabels.add(String(p.label).toLowerCase());
-      merged.push(p);
-    }
+  /* Shared suggestion engine keeps homepage and Browse ranking,
+     catalogue matching, drivetrain ordering and intent suggestions
+     in sync. The homepage's existing local filters are an additive
+     vocabulary source for the same ranked list. */
+  const drivePredictions = getDriveTypeSuggestions(query);
+  if(query && drivePredictions.length) renderSuggestionRows(box, drivePredictions, query);
+  const suggestions = await getSearchSuggestions(query, {
+    getMakes,
+    getModels,
+    getVariants,
+    getAdditionalSuggestions: (value, makes) => getLocalFilterValues(value, makes)
   });
-
-  if(!merged.length) { box.classList.add("hidden"); box.innerHTML = ""; suggestionItems = []; return; }
-
-  renderSuggestionRows(box, merged, query);
+  if(!currentQueryMatches()) return;
+  if(!suggestions.length) { box.classList.add("hidden"); box.innerHTML = ""; suggestionItems = []; return; }
+  renderSuggestionRows(box, suggestions, query);
 }
 
 /* Row rendering extracted verbatim from the previous inline block so
@@ -996,6 +1024,7 @@ function renderSuggestionRows(box, items, query){
 
   box.innerHTML = html;
   box.classList.remove("hidden");
+  requestAnimationFrame(positionHomeSuggestions);
   suggestionItems = Array.from(box.querySelectorAll("[data-suggestion]"));
   suggestionItems.forEach((el, idx) => {
     el.onmouseenter = () => { if(isMouseOver) { activeIndex = idx; updateActiveItem(); } };
@@ -1025,6 +1054,16 @@ window.handleSuggestionClick = function(type, value, label) {
   if(type === "smart") { applySmartPhrase(value); return; }
   addFilterToken(type, value, label);
   const input = document.getElementById("q");
+  if(type === "drive"){
+    const tokenParams = new URLSearchParams(buildBrowseUrlFromTokens().split("?")[1] || "");
+    const selectedFilters = Object.fromEntries(tokenParams.entries());
+    const rawQuery = input?.value?.trim() || "";
+    const filters = buildDriveSearchFilters(rawQuery, selectedFilters) || { ...selectedFilters, q: rawQuery };
+    filters.drive = value;
+    delete filters.intentPrefs;
+    navigate("/browse" + setParams(filters));
+    return;
+  }
   if(input) input.value = "";
   const box = document.getElementById("suggestions");
   if(box) { box.classList.add("hidden"); box.innerHTML = ""; }
@@ -1047,7 +1086,7 @@ function intentToHomeTokens(intent){
   if(intent.bodyType) add("body", intent.bodyType, intent.bodyType);
   if(intent.fuel) add("fuel", intent.fuel, intent.fuel);
   if(intent.transmission) add("trans", intent.transmission, intent.transmission);
-  if(intent.drive) add("drive", intent.drive, intent.drive);
+  if(intent.drive) add("drive", intent.drive, Array.isArray(intent.drive) ? intent.drive.join(" / ") : intent.drive);
   if(intent.condition) add("condition", intent.condition, intent.condition === "new" ? "New" : "Pre-Owned");
   if(intent.seller) add("seller", intent.seller, intent.seller === "dealer" ? "Dealer" : "Private");
   if(intent.yearFrom) add("year", String(intent.yearFrom), String(intent.yearFrom));
@@ -1839,6 +1878,31 @@ async function submit(){
      /browse ? it becomes chips + homepage preview results. */
   if(q){
     const intent = parseSearchIntent(q);
+    const driveFilters = buildDriveSearchFilters(q);
+    if(driveFilters){
+      const tokenParams = new URLSearchParams(buildBrowseUrlFromTokens().split("?")[1] || "");
+      const tokenFilters = Object.fromEntries(tokenParams.entries());
+      const filters = mapToBrowseFilters({
+        ...tokenFilters,
+        q,
+        make: tokenFilters.make || val("make"),
+        model: tokenFilters.model || val("model"),
+        priceMin: Number(val("minPrice")) || 0,
+        priceMax: Number(val("maxPrice")) || 0,
+        body: tokenFilters.body || val("body"),
+        fuel: tokenFilters.fuel || val("fuel"),
+        trans: tokenFilters.trans || val("trans"),
+        seller: tokenFilters.seller || val("seller"),
+        deposit: Number(val("deposit")) || 0,
+        interest: Number(val("interest")) || 0,
+        term: Number(val("term")) || 72,
+        affordableOnly: document.getElementById("affordableOnly")?.checked || false
+      });
+      Object.assign(filters, driveFilters);
+      delete filters.intentPrefs;
+      navigate("/browse" + setParams(filters));
+      return;
+    }
     if(intentIsRecognized(intent)){ applySmartPhrase(q); return; }
   }
 

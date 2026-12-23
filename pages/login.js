@@ -1,5 +1,6 @@
 import { supabase, getUserProfile, needsMfaVerification, describeAuthError } from "../js/api.js";
 import { navigate } from "../js/router.js";
+import { getAuthReturn, clearAuthReturn } from "../js/authReturn.js";
 import { toast } from "../js/ui.js";
 import { showAuthLoading, hideAuthLoading } from "../components/authLoading.js";
 
@@ -292,7 +293,7 @@ text-center
 New to Helpufin Auto?
 
 <a
-href="/signup"
+href="/signup${getAuthReturn() ? `?returnTo=${encodeURIComponent(getAuthReturn())}` : ""}"
 data-link
 class="
 font-bold
@@ -443,6 +444,15 @@ if(profile?.role === "admin"){
   hideAuthLoading();
 
 }else{
+
+  const returnTo = getAuthReturn();
+  if(returnTo){
+    clearAuthReturn();
+    await navigate(returnTo);
+    hideAuthLoading();
+    loginInProgress = false;
+    return;
+  }
 
   /* PHASE 1 — LOGIN ALWAYS LANDS ON DASHBOARD / OVERVIEW.
      DashboardPage() boots into the view persisted in

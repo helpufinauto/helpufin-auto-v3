@@ -18916,52 +18916,6 @@ No global styles are modified.
 
 }
 
-.msg-search-clear{
-
-  position:absolute;
-
-  top:50%;
-
-  right:10px;
-
-  transform:translateY(-50%);
-
-  width:20px;
-
-  height:20px;
-
-  display:flex;
-
-  align-items:center;
-
-  justify-content:center;
-
-  border:none;
-
-  border-radius:999px;
-
-  background:#E2E8F0;
-
-  color:#475569;
-
-  font-size:.68rem;
-
-  line-height:1;
-
-  cursor:pointer;
-
-  transition:background .15s ease,color .15s ease;
-
-}
-
-.msg-search-clear:hover{
-
-  background:#CBD5E1;
-
-  color:#0A192F;
-
-}
-
 .msg-search-hint{
 
   font-size:.68rem;
@@ -19159,13 +19113,6 @@ all other pages are untouched.
       0 8px 24px rgba(10,25,47,0.08);
   }
 
-  .msg-search-clear{
-    width:24px;
-    height:24px;
-    right:12px;
-    font-size:.72rem;
-  }
-
   .msg-filter-row .crm-filter-btn{
     min-height:40px;
     padding:0 18px;
@@ -19210,14 +19157,6 @@ all other pages are untouched.
     border-color:#E48A2F;
     box-shadow:
       0 0 0 3px rgba(228,138,47,0.16);
-  }
-
-  /* Clear button — comfortable touch target */
-  .msg-search-clear{
-    width:28px;
-    height:28px;
-    right:12px;
-    font-size:.76rem;
   }
 
   /* Filters below search — three equal-width buttons */
@@ -25994,4 +25933,2954 @@ icons and typography reused � no new design system.
 .private-leads-refresh{width:100%}
 .private-lead-activity time{white-space:normal}
 .private-lead-contact{font-size:.68rem}
+}
+
+/* Open Messages menus are portaled to body and positioned from the trigger's
+   viewport coordinates, outside inbox/thread overflow clipping. */
+.msg-row-menu-panel[popover]:not(:popover-open){display:none}
+.msg-row-menu-panel[popover]{box-sizing:border-box;z-index:2147483000;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:760px){
+  .msg-mobile-chat-open .msg-workspace-grid,
+  .msg-mobile-chat-open .msg-thread-col,
+  .msg-mobile-chat-open .msg-thread-panel:not(.hidden){min-height:0}
+  .msg-mobile-chat-open .msg-thread-active>.message-thread-shell{
+    min-height:0;
+    max-height:none;
+    overflow-y:auto;
+  }
+}
+
+/* Messages search refinements and intentional unselected-thread state. */
+.msg-toolbar .relative{position:relative}
+.msg-search-control{position:relative;width:100%;min-width:0}
+@media(min-width:641px){.msg-toolbar .msg-search-control{width:min(460px,58vw)}}
+.msg-toolbar .crm-search{padding-left:42px}
+.msg-search-icon{position:absolute;z-index:1;top:50%;left:14px;width:18px;height:18px;transform:translateY(-50%);color:#64748B;pointer-events:none}
+.msg-toolbar .relative:focus-within .msg-search-icon{color:#B4661A}
+.msg-search-clear:focus-visible{outline:3px solid rgba(228,138,47,.38);outline-offset:2px}
+.msg-search-hint{margin-bottom:0}
+.msg-search-results{margin:10px 2px 0;color:#64748B;font-size:.76rem;font-weight:650}
+.msg-search-match{padding:0 .06em;border-radius:3px;color:#10243A;background:#FFE2BA}
+.msg-row-preview .msg-search-match{font-weight:750}
+.msg-empty-thread{display:grid;min-height:0;height:100%;flex:1 1 auto;place-content:center;justify-items:center;gap:10px;padding:clamp(20px,4vw,44px);text-align:center}
+.msg-empty-thread-icon{display:grid;width:54px;height:54px;place-items:center;border:1px solid #F2D3B1;border-radius:17px;color:#B4661A;background:linear-gradient(145deg,#FFF8EF,#FFF)}
+.msg-empty-thread-icon svg{width:30px;height:30px}
+.msg-empty-thread h2{max-width:28ch;margin:0;color:#10243A;font-size:clamp(1rem,1.6vw,1.2rem);font-weight:750;line-height:1.35}
+.msg-empty-thread p{max-width:42ch;margin:0;color:#64748B;font-size:.84rem;line-height:1.6}
+.msg-empty-state{display:grid;justify-items:center;gap:6px;width:100%;border:1px dashed #D9E1EA;border-radius:14px;background:#FAFBFC}
+.msg-empty-state .msg-empty-icon{display:grid;width:36px;height:36px;place-items:center;border-radius:11px;color:#B4661A;background:#FFF0DE;font-size:1.2rem}
+.msg-empty-state .msg-empty-title,.msg-empty-state .msg-empty-sub{margin:0}
+.msg-empty-state .btn{margin-top:8px}
+@media(min-width:761px){
+  .msg-workspace-grid{height:clamp(320px,min(66dvh,calc(100dvh - 390px)),680px);min-height:0;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+  .msg-thread-col{height:100%;min-height:0}
+  .msg-thread-col>.msg-thread-placeholder{height:100%;min-height:0}
+}
+@media(min-width:761px) and (max-height:680px){
+  .msg-workspace-grid{height:clamp(280px,calc(100dvh - 390px),440px)}
+}
+@media(max-width:760px){
+  .msg-empty-thread{min-height:260px;height:auto;padding:28px 20px}
+}
+.msg-toolbar .crm-search{padding-right:52px}
+.msg-search-clear{box-sizing:border-box;position:absolute;top:50%;right:10px;width:32px;height:32px;padding:0;display:grid;place-items:center;transform:translateY(-50%);z-index:2;border:0;border-radius:999px;color:transparent;background:#E2E8F0;font-size:0;line-height:1;cursor:pointer;transition:background .15s ease,color .15s ease}
+.msg-search-clear::before{content:"×";color:#475569;font-size:18px;line-height:1}
+.msg-search-clear:hover{background:#CBD5E1}
+.msg-search-clear:hover::before{color:#0A192F}
+.msg-search-clear.hidden{display:none}
+.msg-search-clear:focus-visible{outline:3px solid rgba(228,138,47,.38);outline-offset:2px}
+/* Dealer overview redesign — scoped to the dealership Overview view only. */
+.dealer-dashboard-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  color: #26364D
+}
+.dealer-overview-welcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-width: 0;
+  padding: 22px 24px;
+  border: 1px solid #D9EAF8;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 8px 26px rgba(9,45,105,.06)
+}
+.dealer-overview-brand { display: flex; align-items: center; gap: 22px; min-width: 0 }
+.dealer-overview-logo { display: block; width: clamp(130px, 16vw, 190px); max-height: 58px; object-fit: contain; flex: 0 0 auto }
+.dealer-overview-eyebrow { margin: 0 0 6px; color: #F47700; font-size: .68rem; font-weight: 800; letter-spacing: .14em; line-height: 1.3; text-transform: uppercase }
+.dealer-overview-welcome h1 { margin: 0; color: #092D69; font-size: clamp(1.25rem, 2vw, 1.8rem); font-weight: 850; letter-spacing: -.035em; line-height: 1.15 }
+.dealer-overview-welcome h1 span { color: #26364D }
+.dealer-overview-welcome p:last-child { margin: 7px 0 0; color: #092D69; font-size: .82rem; font-weight: 750 }
+.dealer-overview-welcome p:last-child span { margin-left: 6px; color: #64748B; font-weight: 500 }
+.dealer-overview-primary { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; flex: 0 0 auto; padding: 0 18px; border: 1px solid #F47700; border-radius: 11px; background: #F47700; color: #fff; font-size: .84rem; font-weight: 750; transition: background-color .16s ease, box-shadow .16s ease }
+.dealer-overview-primary:hover { background: #DF6900; box-shadow: 0 6px 16px rgba(244,119,0,.2) }
+.dealer-overview-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; min-width: 0 }
+.dealer-overview-kpi { display: flex; min-width: 0; min-height: 132px; flex-direction: column; justify-content: center; padding: 18px; border: 1px solid #E2E8F0; border-radius: 16px; background: #fff; box-shadow: 0 5px 18px rgba(9,45,105,.045) }
+.dealer-overview-kpi-primary { border-color: #092D69; background: #092D69; color: #fff }
+.dealer-overview-kpi p { margin: 0; color: #64748B; font-size: .73rem; font-weight: 700; line-height: 1.35 }
+.dealer-overview-kpi-primary p { color: #D9EAF8 }
+.dealer-overview-kpi strong { display: block; margin: 8px 0 5px; color: #092D69; font-size: clamp(1.45rem, 2.4vw, 2rem); font-weight: 850; letter-spacing: -.04em; line-height: 1 }
+.dealer-overview-kpi-primary strong { color: #fff }
+.dealer-overview-kpi span { color: #64748B; font-size: .68rem; line-height: 1.4 }
+.dealer-overview-kpi-primary span { color: #D9EAF8 }
+.dealer-overview-main-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, .9fr); gap: 16px; min-width: 0; align-items: stretch }
+.dealer-overview-bottom-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; min-width: 0 }
+.dealer-overview-panel { min-width: 0; padding: 20px; border: 1px solid #E2E8F0; border-radius: 18px; background: #fff; box-shadow: 0 6px 22px rgba(9,45,105,.05) }
+.dealer-overview-panel-heading { display: flex; min-width: 0; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 16px }
+.dealer-overview-panel-heading h2 { margin: 0; color: #092D69; font-size: 1.08rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.3 }
+.dealer-overview-panel-heading p:last-child { margin: 5px 0 0; color: #64748B; font-size: .77rem; line-height: 1.45 }
+.dealer-overview-panel-heading .dealer-overview-eyebrow { margin-bottom: 5px }
+.dealer-overview-chart-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; min-width: 0 }
+.dealer-overview-chart-controls .ov-seg { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; border: 1px solid #D9EAF8; border-radius: 10px; background: #F3F6FA }
+.dealer-overview-chart-controls .ov-seg-btn { min-height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: #52647D; font-size: .72rem; font-weight: 700 }
+.dealer-overview-chart-controls .ov-seg-btn.active { background: #092D69; color: #fff }
+.dealer-overview-chart-controls .dashboard-select { min-height: 38px; padding: 6px 10px; border-color: #D9E2EC; border-radius: 9px; color: #26364D; font-size: .74rem }
+.dealer-overview-chart-summary { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 12px 14px; border-left: 3px solid #F47700; border-radius: 0 10px 10px 0; background: #F3F6FA }
+.dealer-overview-chart-summary p { margin: 0 0 4px; color: #64748B; font-size: .7rem; font-weight: 700 }
+.dealer-overview-chart-summary strong { color: #092D69; font-size: 1.35rem; font-weight: 850; line-height: 1.1 }
+.dealer-overview-chart-summary #ovTrend { margin-left: 8px; color: #F47700; font-size: .75rem }
+.dealer-overview-chart-summary > span { color: #64748B; font-size: .7rem }
+.dealer-overview-analytics .ov-chart { min-width: 0; max-width: 100%; margin-top: 12px; overflow-x: auto }
+.dealer-overview-analytics .ov-line { stroke: #F47700 }
+.dealer-overview-analytics .ov-dot { fill: #092D69 }
+.dealer-overview-analytics .ov-bar { fill: #F47700 }
+.dealer-overview-analytics #ovFill stop:first-child { stop-color: #F47700 }
+.dealer-overview-analytics #viewsChart path[stroke="#E48A2F"] { stroke: #F47700 !important }
+.dealer-overview-chart-summary #ovTrend { color: #092D69 }
+.dealer-overview-chart-summary #ovTrend.down { color: #F47700 }
+.dealer-overview-ranked-list, .dealer-overview-activity-list, .dealer-overview-notifications { min-width: 0 }
+.dealer-overview-ranked-list .dashboard-ranked-vehicle { gap: 10px; padding: 10px; border-color: #E2E8F0; border-radius: 12px; background: #fff }
+.dealer-overview-ranked-list .dashboard-rank-badge { flex: 0 0 28px; background: #D9EAF8; color: #092D69 }
+.dealer-overview-ranked-list .dashboard-ranked-views b { color: #092D69 }
+.dealer-overview-activity-list .dashboard-activity-item { border-color: #E2E8F0; border-radius: 12px; background: #F8FAFC; color: #26364D }
+.dealer-overview-activity-list .dashboard-activity-dot { background: #F47700 }
+.dealer-overview-notifications .ov-notif { border-color: #E2E8F0; border-radius: 12px; background: #fff; color: #26364D }
+.dealer-overview-notifications .ov-notif.unread { border-left: 3px solid #F47700; background: #F8FBFE }
+.dealer-overview-notifications .ov-notif h3 { color: #092D69 }
+.dealer-overview-notifications .ov-notif p { color: #64748B }
+.dealer-overview-notifications .ov-openchat-btn, .dealer-overview-notifications .ov-expand-btn { color: #092D69 }
+.dealer-overview-loading-rows { display: grid; gap: 10px }
+.dealer-overview-loading-rows .skeleton-shimmer { display: block; height: 58px; border: 1px solid #E2E8F0; border-radius: 12px; background-color: #F3F6FA }
+@media (max-width: 1180px) { .dealer-overview-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) } .dealer-overview-main-grid { grid-template-columns: minmax(0, 1fr) } }
+@media (max-width: 720px) {
+  .dealer-dashboard-overview { gap: 15px }
+  .dealer-overview-welcome { align-items: stretch; flex-direction: column; gap: 16px; padding: 17px }
+  .dealer-overview-brand { align-items: flex-start; flex-direction: column; gap: 13px }
+  .dealer-overview-logo { width: 154px; max-height: 46px }
+  .dealer-overview-welcome p:last-child span { display: block; margin: 4px 0 0 }
+  .dealer-overview-primary { width: 100% }
+  .dealer-overview-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px }
+  .dealer-overview-kpi { min-height: 116px; padding: 14px }
+  .dealer-overview-main-grid, .dealer-overview-bottom-grid { grid-template-columns: minmax(0, 1fr); gap: 12px }
+  .dealer-overview-panel { padding: 16px }
+  .dealer-overview-panel-heading { flex-direction: column }
+  .dealer-overview-chart-controls { justify-content: flex-start; width: 100% }
+  .dealer-overview-chart-controls .ov-seg { width: 100% }
+  .dealer-overview-chart-controls .ov-seg-btn { flex: 1 1 auto; padding: 0 7px }
+}
+@media (max-width: 360px) {
+  .dealer-overview-kpis { grid-template-columns: minmax(0, 1fr) }
+  .dealer-overview-kpi { min-height: 98px }
+  .dealer-overview-chart-controls { align-items: stretch; flex-direction: column }
+  .dealer-overview-chart-controls .dashboard-select { width: 100% }
+}
+
+/* HUFA Phase 5 Step 3: dealership CRM brand and responsive polish.
+   Scoped to the dealership CRM root; no layout or behavior changes. */
+#crmView{
+  color:#26364D;
+}
+#crmView .hufa-page-heading,
+#crmView #crmPipelineCard{
+  background:#FFFFFF;
+  border:1px solid #D9EAF8;
+  border-radius:14px;
+  box-shadow:0 5px 18px rgba(9,45,105,.06);
+}
+#crmView .hufa-page-heading-title,
+#crmView #crmPipelineCard h2,
+#crmView .crm2-name,
+#crmView .crm2-vehicle-name{
+  color:#092D69;
+}
+#crmView .hufa-page-heading-accent{
+  background:#F47700;
+}
+#crmView #crmKpiGrid > .dashboard-kpi-card{
+  background:#FFFFFF;
+  border:1px solid #D9EAF8;
+  border-top:3px solid #092D69;
+  border-radius:12px;
+  box-shadow:0 3px 12px rgba(9,45,105,.05);
+}
+#crmView #crmKpiGrid > .dashboard-kpi-card:nth-child(3n){
+  border-top-color:#F47700;
+}
+#crmView .dashboard-kpi-label{
+  color:#52647B;
+}
+#crmView .dashboard-kpi-number{
+  color:#092D69;
+}
+#crmView #crmPipelineCard{
+  background:#F3F6FA;
+}
+#crmView #crmSearchRow .dashboard-search-input{
+  background:#FFFFFF;
+  border:1px solid #CBD7E5;
+  border-radius:10px;
+  color:#26364D;
+}
+#crmView #crmSearchRow .dashboard-search-input:focus{
+  border-color:#092D69;
+  box-shadow:0 0 0 3px rgba(9,45,105,.12);
+}
+#crmView #crmSearchRow .btn,
+#crmView #crmFilterRow .btn{
+  border-radius:10px;
+}
+#crmView #crmSearchRow .btn{
+  background:#092D69;
+  border-color:#092D69;
+  color:#FFFFFF;
+}
+#crmView #crmSearchRow .btn:hover{
+  background:#061F4A;
+  border-color:#061F4A;
+}
+#crmView #crmFilterRow .btn{
+  min-height:38px;
+  padding:7px 11px;
+  background:#FFFFFF;
+  border:1px solid #CBD7E5;
+  color:#092D69;
+  font-size:12px;
+  font-weight:700;
+  white-space:nowrap;
+  transition:background-color .15s ease,border-color .15s ease,color .15s ease;
+}
+#crmView #crmFilterRow .btn:hover,
+#crmView #crmFilterRow .btn.crm-filter-active{
+  background:#092D69;
+  border-color:#092D69;
+  color:#FFFFFF;
+}
+#crmView #crmFilterRow #crmInterestedFilterBadge{
+  background:#F47700;
+  color:#FFFFFF;
+}
+#crmView .crm-status-pill{
+  border-color:#C7D8EA;
+  background:#EAF3FB;
+  color:#092D69;
+}
+#crmView .crm-status-new,
+#crmView .crm-status-interested{
+  border-color:#F7C18F;
+  background:#FFF2E6;
+  color:#A64F00;
+}
+#crmView .crm-status-contacted,
+#crmView .crm-status-negotiating{
+  border-color:#B8D3EC;
+  background:#EAF3FB;
+  color:#092D69;
+}
+#crmView .crm-status-closed{
+  border-color:#D3DCE6;
+  background:#F3F6FA;
+  color:#52647B;
+}
+#crmView .crm2-card{
+  background:#FFFFFF;
+  border-color:#D9E2ED;
+  border-left-color:#092D69;
+  border-radius:12px;
+  box-shadow:0 3px 12px rgba(9,45,105,.045);
+}
+#crmView .crm2-card:hover{
+  border-left-color:#F47700;
+  box-shadow:0 7px 20px rgba(9,45,105,.09);
+}
+#crmView .crm2-avatar{
+  background:linear-gradient(135deg,#092D69,#F47700);
+}
+#crmView .crm2-hot{
+  color:#F47700;
+}
+#crmView .crm2-enquiry{
+  background:#F3F6FA;
+  border-left-color:#F47700;
+}
+#crmView .crm2-enquiry-text,
+#crmView .crm2-contact{
+  color:#26364D;
+}
+#crmView .crm2-contact a,
+#crmView .crm-icon-btn-msg{
+  color:#092D69;
+}
+#crmView .crm2-actions{
+  border-top-color:#E3EAF2;
+}
+#crmView .crm-icon-btn-msg:focus-visible,
+#crmView .crm-icon-btn-wa:focus-visible,
+#crmView .crm-icon-btn-del:focus-visible{
+  outline-color:#F47700;
+}
+#crmView .crm-icon-btn-del{
+  border-color:#E7B7B7;
+  color:#A52222;
+}
+#crmView .crm-icon-btn-del:hover{
+  background:#FFF3F3;
+}
+@media(max-width:640px){
+  #crmView #crmFilterRow{
+    flex-wrap:wrap;
+    overflow:visible;
+  }
+  #crmView #crmFilterRow .btn{
+    flex:1 1 calc(33.333% - 6px);
+    justify-content:center;
+    min-height:42px;
+    white-space:normal;
+  }
+  #crmView .crm2-card,
+  #crmView .crm2-id,
+  #crmView .crm2-actions{
+    min-width:0;
+    max-width:100%;
+  }
+}
+
+/* HUFA CRM refinement Phase 1: compact mobile lead profile.
+   Desktop and private seller layouts are intentionally unaffected. */
+@media(max-width:640px){
+  #crmView .crm-profile-view{
+    padding:12px;
+    border-radius:14px;
+    min-width:0;
+  }
+  #crmView .crm-profile-breadcrumb{
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr);
+    align-items:center;
+    gap:9px;
+    margin-bottom:10px;
+  }
+  #crmView .crm-profile-breadcrumb .btn{
+    min-height:38px;
+    padding:0 12px;
+    border-radius:9px;
+    white-space:nowrap;
+  }
+  #crmView .crm-profile-breadcrumb-label{
+    min-width:0;
+    margin:0;
+    overflow:visible;
+    white-space:normal !important;
+    text-overflow:clip;
+    font-size:10px;
+    line-height:1.35;
+    letter-spacing:.06em;
+  }
+  #crmView .crm-profile-header{
+    margin:0 0 10px;
+    padding:0 0 10px;
+  }
+  #crmView .crm-profile-header-top{
+    display:grid;
+    grid-template-columns:42px minmax(0,1fr);
+    align-items:start;
+    gap:5px 10px;
+  }
+  #crmView .crm-profile-header-top .crm-lead-avatar{
+    grid-column:1;
+    grid-row:1 / span 2;
+    width:42px;
+    height:42px;
+  }
+  #crmView .crm-profile-header-meta{
+    grid-column:2;
+    min-width:0;
+  }
+  #crmView .crm-profile-name{
+    font-size:18px;
+    line-height:1.2;
+    overflow-wrap:anywhere;
+  }
+  #crmView .crm-profile-source,
+  #crmView .crm-profile-contact{
+    font-size:12px;
+    line-height:1.45;
+  }
+  #crmView .crm-profile-contact{
+    margin-top:3px;
+    overflow-wrap:anywhere;
+  }
+  #crmView .crm-profile-header-top .crm-status-pill{
+    grid-column:2;
+    justify-self:start;
+    margin:1px 0 0;
+    min-height:26px;
+  }
+  #crmView .crm-profile-temperature{
+    margin-top:9px;
+    padding:8px 10px;
+    border:1px solid #D9EAF8;
+    border-radius:10px;
+    background:#F3F6FA;
+  }
+  #crmView .crm-temperature-field{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:6px 10px;
+    min-width:0;
+  }
+  #crmView .crm-temperature-caption{
+    font-size:9px;
+    line-height:1.35;
+  }
+  #crmView .crm-temperature-control{
+    min-height:38px;
+    max-width:100%;
+    font-size:12px;
+  }
+  #crmView .crm-action-needed{
+    margin-top:9px;
+    padding:9px 11px;
+    border:1px solid #F7C18F;
+    border-left:4px solid #F47700;
+    border-radius:9px;
+    background:#FFF7F0;
+  }
+  #crmView .crm-action-needed-label{
+    margin-bottom:3px;
+    color:#A64F00;
+    font-size:10px;
+  }
+  #crmView .crm-action-needed-text{
+    font-size:12.5px;
+    line-height:1.45;
+    overflow-wrap:anywhere;
+  }
+  #crmView .crm-profile-actions{
+    gap:9px;
+    margin-top:10px;
+  }
+  #crmView .crm-primary-action-row{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;
+  }
+  #crmView .crm-primary-action-row .crm-icon-btn{
+    width:100%;
+    min-width:44px;
+    min-height:44px;
+    flex:1 1 auto;
+    border-radius:10px;
+  }
+  #crmView .crm-status-switch{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:7px;
+    margin-top:0;
+  }
+  #crmView .crm-status-switch button{
+    width:100%;
+    min-width:0;
+    min-height:42px;
+    padding:0 8px;
+    font-size:12px;
+  }
+  #crmView .crm-profile-actions .crm-delete-lead-btn{
+    align-self:stretch;
+    width:100%;
+    min-height:42px;
+    margin-top:1px;
+    padding-top:9px;
+    border-top:1px solid #D9EAF8;
+    border-radius:0 0 9px 9px;
+  }
+  #crmView .crm-profile-grid{
+    gap:10px;
+  }
+  #crmView .crm-profile-side{
+    order:-1;
+  }
+  #crmView .crm-profile-side > .rounded-\[18px\]{
+    padding:11px;
+    border-radius:12px;
+  }
+  #crmView .crm-profile-side .crm-section-title{
+    margin-bottom:8px;
+    font-size:13px;
+  }
+  #crmView .crm-profile-vehicle-card > .p-4{
+    padding:10px;
+  }
+  #crmView .crm-profile-vehicle-card .crm-veh-img{
+    max-height:128px;
+  }
+  #crmView .crm-profile-main > .rounded-\[18px\]{
+    padding:12px;
+    border-radius:12px;
+  }
+  #crmView .crm-profile-main .crm-enquiry-block{
+    margin-top:10px;
+    padding:9px 11px;
+  }
+  #crmView .crm-profile-main .crm-enquiry-block-text{
+    font-size:13px;
+    line-height:1.45;
+  }
+}
+
+/* HUFA CRM Phase 1: lead pipeline card and compact list modes.
+   Layout is isolated to the dealership CRM results. */
+#crmView .crm-lead-view-toolbar{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:10px;
+  margin:0 0 10px;
+}
+#crmView .crm-lead-view-label{
+  color:#52647B;
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:.12em;
+  line-height:1;
+  white-space:nowrap;
+}
+#crmView .crm-lead-view-switch{
+  display:inline-flex;
+  align-items:center;
+  gap:2px;
+  padding:3px;
+  border:1px solid #D2DEEA;
+  border-radius:10px;
+  background:#EAF1F8;
+}
+#crmView .crm-lead-view-option{
+  display:inline-flex;
+  min-height:36px;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-width:122px;
+  padding:0 11px;
+  border:1px solid transparent;
+  border-radius:7px;
+  color:#40536B;
+  background:#F8FAFC;
+  font-size:12px;
+  font-weight:700;
+  line-height:1;
+  white-space:nowrap;
+  cursor:pointer;
+  transition:background-color .15s ease,color .15s ease,border-color .15s ease,box-shadow .15s ease;
+}
+#crmView .crm-lead-view-option:hover:not(.active){
+  border-color:#B8CBE0;
+  color:#092D69;
+  background:#FFFFFF;
+}
+#crmView .crm-lead-view-option.active{
+  border-color:#092D69;
+  color:#FFFFFF;
+  background:#092D69;
+  box-shadow:0 2px 5px rgba(9,45,105,.16);
+}
+#crmView .crm-lead-view-option:focus-visible{
+  outline:3px solid rgba(244,119,0,.35);
+  outline-offset:2px;
+}
+#crmView .crm-lead-view-icon{
+  width:16px;
+  height:16px;
+  flex:0 0 16px;
+}
+#crmView .crm-lead-view-check{
+  display:none;
+  width:14px;
+  height:14px;
+  flex:0 0 14px;
+}
+#crmView .crm-lead-view-option.active .crm-lead-view-check{
+  display:block;
+}
+#crmView .crm-lead-view-option-label{
+  flex:1 1 auto;
+  text-align:left;
+}
+#crmView.crm-profile-open .crm-lead-view-toolbar{
+  display:none;
+}
+.crm2-vehicle-details{
+  display:none;
+}
+#crmLeadTable[data-view-mode="compact"]{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  min-width:0;
+}
+.crm-compact-row{
+  display:flex;
+  min-width:0;
+  align-items:center;
+  gap:9px;
+  padding:8px 10px;
+  border:1px solid #D9E2ED;
+  border-left:3px solid #092D69;
+  border-radius:12px;
+  background:#FFFFFF;
+  box-shadow:0 2px 8px rgba(9,45,105,.045);
+}
+.crm-compact-main{
+  display:flex;
+  min-width:0;
+  min-height:52px;
+  flex:1 1 auto;
+  align-items:center;
+  gap:9px;
+  padding:0;
+  border:0;
+  color:#26364D;
+  background:transparent;
+  text-align:left;
+  cursor:pointer;
+}
+.crm-compact-main:focus-visible{
+  outline:3px solid rgba(244,119,0,.38);
+  outline-offset:2px;
+  border-radius:8px;
+}
+.crm-compact-main-readonly{
+  cursor:default;
+}
+.crm-compact-avatar{
+  display:grid;
+  width:38px;
+  height:38px;
+  flex:0 0 38px;
+  place-items:center;
+  border-radius:50%;
+  color:#FFFFFF;
+  background:linear-gradient(135deg,#092D69,#F47700);
+  font-size:12px;
+  font-weight:800;
+}
+.crm-compact-copy{
+  display:flex;
+  min-width:0;
+  flex:1 1 auto;
+  flex-direction:column;
+  gap:2px;
+}
+.crm-compact-heading{
+  display:flex;
+  min-width:0;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:5px 8px;
+}
+.crm-compact-heading strong{
+  min-width:0;
+  overflow:hidden;
+  color:#092D69;
+  font-size:13px;
+  font-weight:800;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.crm-compact-heading .crm-status-pill{
+  padding:3px 7px;
+  font-size:9px;
+  line-height:1.2;
+}
+.crm-compact-type{
+  color:#718096;
+  font-size:9.5px;
+  line-height:1.2;
+}
+.crm-compact-contact,
+.crm-compact-vehicle,
+.crm-compact-preview,
+.crm-compact-date{
+  min-width:0;
+  overflow:hidden;
+  color:#52647B;
+  font-size:10.5px;
+  line-height:1.3;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.crm-compact-vehicle{
+  color:#26364D;
+  font-weight:700;
+}
+.crm-compact-vehicle span,
+.crm-compact-date{
+  color:#718096;
+  font-weight:500;
+}
+.crm-compact-preview{
+  color:#52647B;
+}
+.crm-compact-followup{
+  align-self:flex-start;
+  max-width:100%;
+  overflow:hidden;
+  padding:2px 6px;
+  border-radius:999px;
+  color:#A64F00;
+  background:#FFF2E6;
+  font-size:9px;
+  font-weight:750;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.crm-compact-open{
+  flex:0 0 auto;
+  color:#092D69;
+  font-size:10px;
+  font-weight:750;
+  white-space:nowrap;
+}
+.crm-compact-actions{
+  display:flex;
+  flex:0 0 auto;
+  align-items:center;
+  gap:5px;
+}
+.crm-compact-actions .crm-icon-btn{
+  width:44px;
+  height:44px;
+  min-width:44px;
+  min-height:44px;
+  border-radius:9px;
+}
+.crm-compact-actions .crm-icon{
+  width:17px;
+  height:17px;
+}
+.crm-compact-contact-action{
+  min-width:64px;
+  min-height:44px;
+  padding:0 9px;
+  border:1px solid #F47700;
+  border-radius:9px;
+  color:#FFFFFF;
+  background:#F47700;
+  font-size:11px;
+  font-weight:750;
+  cursor:pointer;
+}
+.crm-view-empty{
+  padding:18px 14px;
+  border:1px dashed #C9D7E6;
+  border-radius:12px;
+  color:#52647B;
+  background:#F3F6FA;
+  font-size:13px;
+  text-align:center;
+}
+@media(max-width:767.98px){
+  #crmView .crm-lead-view-toolbar{
+    justify-content:space-between;
+    margin-bottom:9px;
+  }
+  #crmView .crm-lead-view-option{
+    min-height:42px;
+    min-width:122px;
+    padding:0 10px;
+    font-size:12px;
+  }
+  #crmView .crm-lead-view-toolbar{
+    align-items:flex-start;
+    flex-direction:column;
+    gap:6px;
+  }
+  #crmView .crm-lead-view-switch{
+    width:100%;
+  }
+  #crmView .crm-lead-view-option{
+    min-width:0;
+    flex:1 1 0;
+    gap:5px;
+    padding:0 7px;
+  }
+  #crmLeadTable[data-view-mode="cards"]{
+    grid-template-columns:minmax(0,1fr);
+    gap:10px;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-card{
+    padding:11px 12px;
+    gap:7px 9px;
+    border-radius:12px;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-vehicle-details{
+    display:block;
+    flex:1 1 100%;
+    color:#52647B;
+    font-size:10.5px;
+    line-height:1.3;
+    overflow-wrap:anywhere;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-actions{
+    gap:6px;
+    padding-top:7px;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-actions .crm-btn-primary{
+    min-height:44px;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-badges{
+    align-items:stretch;
+    flex-direction:column;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-badges .crm-temperature-field{
+    width:100%;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm-status-edit-select{
+    min-height:42px;
+    font-size:12px;
+  }
+  /* HUFA CRM Phase 3: mobile Card View layout only. */
+  #crmView #crmLeadTable[data-view-mode="cards"]{
+    gap:12px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-card{
+    box-sizing:border-box;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:start;
+    gap:11px 10px;
+    min-width:0;
+    padding:13px 14px;
+    border-radius:14px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-id{
+    grid-column:1;
+    grid-row:1;
+    align-items:center;
+    gap:10px;
+    min-width:0;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-avatar{
+    width:44px;
+    height:44px;
+    flex:0 0 44px;
+    font-size:14px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-idmeta,
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-name,
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-sub,
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-contact{
+    min-width:0;
+    max-width:100%;
+    overflow-wrap:anywhere;
+    word-break:break-word;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-name{
+    font-size:16px;
+    line-height:1.25;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-sub,
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-contact{
+    font-size:11px;
+    line-height:1.4;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-status{
+    grid-column:2;
+    grid-row:1;
+    align-self:start;
+    justify-self:end;
+    max-width:100%;
+    margin-top:1px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-body{
+    display:grid;
+    grid-column:1 / -1;
+    grid-row:auto;
+    grid-template-columns:minmax(0,1fr);
+    gap:10px;
+    min-width:0;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-vehicle,
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-enquiry{
+    grid-column:1;
+    min-width:0;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-vehicle{
+    padding:0 0 9px;
+    border-bottom:1px solid #E3EAF2;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-vehicle-row{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:start;
+    gap:4px 8px;
+    min-width:0;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-vehicle-name{
+    min-width:0;
+    color:#092D69;
+    font-size:14px;
+    line-height:1.35;
+    overflow-wrap:anywhere;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-vehicle-details{
+    grid-column:1 / -1;
+    min-width:0;
+    font-size:11px;
+    line-height:1.35;
+    overflow-wrap:anywhere;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-enquiry-count{
+    justify-self:end;
+    max-width:100%;
+    padding:4px 7px;
+    border:1px solid #D9EAF8;
+    border-radius:999px;
+    color:#092D69;
+    background:#F3F6FA;
+    font-size:10px;
+    line-height:1.25;
+    white-space:nowrap;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-kicker{
+    color:#52647B;
+    font-size:9px;
+    line-height:1.3;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-enquiry{
+    padding:10px 11px;
+    border:1px solid #D9EAF8;
+    border-left:4px solid #F47700;
+    border-radius:10px;
+    background:#F3F6FA;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-enquiry-text{
+    margin-top:4px;
+    color:#26364D;
+    font-size:12px;
+    line-height:1.45;
+    overflow-wrap:anywhere;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-enquiry-meta{
+    margin-top:5px;
+    color:#718096;
+    font-size:10px;
+    line-height:1.3;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-badges{
+    grid-column:1 / -1;
+    grid-row:auto;
+    flex-direction:row;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-badges .crm-priority-pill{
+    max-width:100%;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-actions{
+    display:grid;
+    grid-column:1 / -1;
+    grid-row:auto;
+    grid-template-columns:repeat(3,44px);
+    justify-content:start;
+    gap:8px;
+    min-width:0;
+    padding-top:9px;
+    border-top:1px solid #E3EAF2;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-actions .crm-btn-primary{
+    grid-column:1 / -1;
+    width:100%;
+    min-width:0;
+    min-height:46px;
+    padding:0 14px;
+    border-radius:10px;
+    font-size:14px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-actions .crm-icon-btn{
+    width:44px;
+    height:44px;
+    min-width:44px;
+    min-height:44px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-actions .crm-btn-block.crm-btn-whatsapp{
+    grid-column:1 / -1;
+    width:100%;
+    min-height:46px;
+  }
+  #crmView #crmFilterRow{
+    gap:7px;
+  }
+  #crmView #crmFilterRow .btn{
+    min-height:40px;
+    padding:7px 10px;
+  }
+  /* End mobile Card View-only presentation rules. */
+  #crmLeadTable[data-view-mode="compact"] .crm-compact-row{
+    flex-wrap:wrap;
+    gap:7px;
+    padding:7px 8px;
+  }
+  #crmLeadTable[data-view-mode="compact"] .crm-compact-main{
+    flex:1 1 100%;
+    gap:7px;
+  }
+  #crmLeadTable[data-view-mode="compact"] .crm-compact-actions{
+    margin-left:auto;
+  }
+  #crmLeadTable[data-view-mode="compact"] .crm-compact-avatar{
+    width:34px;
+    height:34px;
+    flex-basis:34px;
+  }
+}
+@media(min-width:768px) and (max-width:1023.98px){
+  #crmLeadTable[data-view-mode="compact"] .crm-compact-row{
+    flex-wrap:wrap;
+  }
+  #crmLeadTable[data-view-mode="compact"] .crm-compact-main{
+    flex:1 1 100%;
+  }
+  #crmLeadTable[data-view-mode="compact"] .crm-compact-actions{
+    margin-left:auto;
+  }
+}
+@media(max-width:380px){
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-card{
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:10px 7px;
+    padding:12px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-avatar{
+    width:40px;
+    height:40px;
+    flex-basis:40px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-name{
+    font-size:15px;
+  }
+  #crmView .crm-lead-view-toolbar{
+    align-items:flex-start;
+    flex-direction:column;
+    gap:6px;
+  }
+  #crmView .crm-lead-view-option{
+    min-width:0;
+    padding:0 8px;
+    gap:5px;
+  }
+  #crmView .crm-lead-view-option-label{
+    font-size:11px;
+  }
+}
+@media(max-width:380px){
+  #crmLeadTable[data-view-mode="compact"] .crm-compact-row{
+    flex-wrap:wrap;
+  }
+  #crmLeadTable[data-view-mode="compact"] .crm-compact-main{
+    flex:1 1 100%;
+  }
+  #crmLeadTable[data-view-mode="compact"] .crm-compact-actions{
+    justify-content:flex-end;
+    margin-left:auto;
+  }
+}
+
+/* HUFA CRM Phase 2: desktop Card View alignment and proportions.
+   Scoped to desktop dealership cards; Compact List and mobile layouts are unchanged. */
+@media(min-width:1024px){
+  #crmLeadTable[data-view-mode="cards"] .crm2-card{
+    grid-template-columns:minmax(215px,250px) minmax(0,1fr) minmax(170px,190px);
+    gap:12px 16px;
+    align-items:stretch;
+    padding:14px 16px;
+    border-radius:13px;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-id{
+    align-self:start;
+    gap:11px;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-avatar{
+    width:46px;
+    height:46px;
+    font-size:14px;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-idmeta{
+    flex:1 1 auto;
+    min-width:0;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-name{
+    font-size:16px;
+    line-height:1.3;
+    overflow-wrap:anywhere;
+    word-break:normal;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-sub{
+    margin-top:3px;
+    font-size:11px;
+    line-height:1.4;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-contact{
+    margin-top:5px;
+    font-size:11px;
+    line-height:1.45;
+    overflow-wrap:anywhere;
+    word-break:break-word;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-status{
+    align-self:start;
+    justify-self:start;
+    grid-column:3;
+    grid-row:1;
+    min-height:27px;
+    white-space:nowrap;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-body{
+    align-self:stretch;
+    grid-column:2;
+    grid-row:1 / span 3;
+    display:flex;
+    min-width:0;
+    flex-direction:column;
+    justify-content:flex-start;
+    gap:8px;
+    padding-top:2px;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-vehicle{
+    min-width:0;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-vehicle-row{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:start;
+    gap:3px 10px;
+    margin-top:4px;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-vehicle-name{
+    grid-column:1;
+    grid-row:1;
+    min-width:0;
+    color:#092D69;
+    font-size:14px;
+    line-height:1.35;
+    overflow-wrap:anywhere;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-vehicle-details{
+    display:block;
+    grid-column:1;
+    grid-row:2;
+    min-width:0;
+    color:#52647B;
+    font-size:11px;
+    line-height:1.35;
+    overflow-wrap:anywhere;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-enquiry-count{
+    grid-column:2;
+    grid-row:1 / span 2;
+    align-self:start;
+    justify-self:end;
+    padding:4px 7px;
+    border:1px solid #D9EAF8;
+    border-radius:999px;
+    color:#092D69;
+    background:#F3F6FA;
+    font-size:10px;
+    line-height:1.3;
+    white-space:nowrap;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-enquiry{
+    padding:9px 11px;
+    border-radius:9px;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-kicker{
+    color:#52647B;
+    font-size:9px;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-enquiry-text{
+    margin-top:3px;
+    color:#26364D;
+    font-size:12px;
+    line-height:1.45;
+    overflow-wrap:anywhere;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-enquiry-meta{
+    margin-top:5px;
+    color:#718096;
+    font-size:10px;
+    line-height:1.35;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-badges{
+    align-content:start;
+    grid-column:3;
+    grid-row:2;
+    gap:6px;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-actions{
+    align-content:start;
+    align-items:start;
+    grid-column:3;
+    grid-row:3;
+    display:grid;
+    grid-template-columns:repeat(3,44px);
+    justify-content:start;
+    gap:7px;
+    min-width:0;
+    padding-top:8px;
+    border-top:1px solid #E3EAF2;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-actions .crm-btn-primary{
+    grid-column:1 / -1;
+    width:100%;
+    min-width:0;
+    min-height:42px;
+    padding:0 12px;
+    border-radius:9px;
+    font-size:13px;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-actions .crm-icon-btn{
+    width:44px;
+    height:44px;
+    min-width:44px;
+    min-height:44px;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-actions .crm-btn-block.crm-btn-whatsapp{
+    grid-column:1 / -1;
+    width:100%;
+    min-height:42px;
+    border-radius:9px;
+  }
+}
+@media(min-width:1024px) and (max-width:1199.98px){
+  #crmLeadTable[data-view-mode="cards"] .crm2-card{
+    grid-template-columns:minmax(195px,225px) minmax(0,1fr) minmax(160px,175px);
+    gap:12px;
+    padding:13px 14px;
+  }
+  #crmLeadTable[data-view-mode="cards"] .crm2-enquiry{
+    padding:8px 9px;
+  }
+}
+
+.vehicle-detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.42fr) minmax(280px, .58fr);
+}
+.vehicle-detail-layout > * { min-width: 0; }
+.vehicle-detail-layout .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.vehicle-detail-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 16px; }
+.vehicle-detail-title { min-width: 0; overflow-wrap: anywhere; }
+.vehicle-detail-price-actions { min-width: 0; max-width: 100%; }
+.vehicle-detail-price-actions > div:first-child p { white-space: nowrap; }
+.vehicle-detail-action-group { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:7px; min-width:0; }
+.vehicle-detail-action-group > .vehicle-detail-icon-action { display:inline-flex; flex:0 0 auto; align-items:center; justify-content:center; min-width:76px; min-height:42px; height:42px; padding:0 10px; gap:6px; border-radius:11px; font-size:12px; line-height:1; white-space:nowrap; }
+.vehicle-detail-action-group .vehicle-detail-action-icon { width:18px; height:18px; flex:0 0 18px; }
+.vehicle-detail-action-group > .vehicle-detail-icon-action.active { border-color:#3B82F6; background:rgba(59,130,246,.10); }
+.vehicle-detail-action-group > .vehicle-detail-icon-action.active .vehicle-detail-action-icon { color:#3B82F6; }
+.vehicle-detail-action-group > .vehicle-detail-interest-action,
+.vehicle-detail-action-group > .vehicle-detail-contact-action { display:inline-flex; flex:0 0 auto; align-items:center; justify-content:center; gap:6px; min-height:42px; padding:0 10px; border-radius:11px; font-size:12px; line-height:1; white-space:nowrap; transform:none; }
+.vehicle-detail-action-group > .vehicle-detail-contact-action:hover { transform:none; }
+.vehicle-interest-sent-icon { width:15px; height:15px; flex:0 0 15px; }
+.vehicle-detail-secondary-actions { justify-content: flex-end; }
+.vehicle-detail-primary-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vehicle-interest-help-wrap { position: relative; display: inline-flex; align-items: center; }
+.vehicle-interest-help { width: 24px; height: 24px; border: 1px solid #94a3b8; border-radius: 50%; color: #475569; font-size: 13px; font-weight: 800; line-height: 1; }
+.vehicle-interest-help:focus-visible { outline: 3px solid #3b82f6; outline-offset: 2px; }
+.vehicle-interest-help-popover { position: absolute; z-index: 30; right: 0; bottom: calc(100% + 8px); width: min(260px, calc(100vw - 40px)); padding: 10px 12px; border-radius: 10px; background: #08111f; color: white; font-size: 12px; line-height: 1.5; box-shadow: 0 8px 24px #0f172a33; }
+.vehicle-detail-layout #interestedBtn { width: 42px; height: 42px; min-width: 42px; padding: 0; border-radius: 12px; }
+.vehicle-detail-layout #interestedBtn .vehicle-interest-label { display: none; }
+.vehicle-detail-layout #interestedBtn[aria-pressed="true"] { border-color: #15803d; color: #15803d; background: #f0fdf4; }
+@media (max-width: 1150px) {
+  .vehicle-detail-secondary-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); justify-content:stretch; gap:7px; }
+  .vehicle-detail-secondary-actions > .vehicle-detail-interest-action { min-width:0; padding-inline:6px; font-size:11px; }
+  .vehicle-detail-primary-actions > .vehicle-detail-contact-action { grid-column:1 / -1; width:100%; }
+  .vehicle-detail-secondary-actions > .vehicle-detail-icon-action { width:100%; min-width:0; padding-inline:7px; }
+}
+@media (max-width: 1023px) { .vehicle-detail-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767px) {
+  .vehicle-detail-hero { grid-template-columns: minmax(0, 1fr); }
+  .vehicle-detail-price-actions { text-align: left; }
+  .vehicle-detail-price-actions > div:first-child { justify-content: flex-start; }
+  .vehicle-detail-secondary-actions { justify-content: flex-start; }
+  .vehicle-detail-primary-actions { grid-template-columns: minmax(0, 1fr); }
+  .vehicle-detail-primary-actions > button { width: 100%; }
+}
+@media (max-width: 380px) {
+  .vehicle-detail-secondary-actions { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .vehicle-detail-secondary-actions > .vehicle-detail-interest-action { font-size:11px; padding-inline:4px; }
+}
+
+/* Mobile-only Vehicle Detail layout refinements. */
+.vehicle-interest-controls { display: contents; }
+@media (max-width: 767px) {
+  .vehicle-detail-layout,
+  .vehicle-detail-layout > *,
+  .vehicle-detail-layout .card { min-width: 0; max-width: 100%; }
+  .vehicle-detail-layout .vehicle-detail-secondary-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    justify-content: initial;
+    gap: 6px;
+  }
+  .vehicle-detail-layout #vehicleSaveBtn,
+  .vehicle-detail-layout .vehicle-compare-action { grid-row: 1; width: 100%; min-width: 0; }
+  .vehicle-detail-layout .vehicle-interest-controls {
+    grid-column: 1 / -1; display: flex; align-items: center;
+    justify-self: start; width: max-content; max-width: 100%; gap: 6px;
+  }
+  .vehicle-detail-layout .vehicle-interest-help-wrap {
+    display: inline-flex; flex: 0 0 36px; align-items: center; justify-content: center;
+  }
+  .vehicle-detail-layout .vehicle-interest-help { width: 36px; height: 36px; }
+  .vehicle-detail-layout .vehicle-detail-price-actions { container-type: inline-size; }
+  .vehicle-detail-layout .vehicle-detail-primary-actions { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .vehicle-detail-layout .vehicle-detail-primary-actions > .vehicle-detail-contact-action {
+    grid-column: 1; width: 100%; min-height: 44px; min-width: 0;
+    padding-inline: 8px; font-size: 12px;
+  }
+  .vehicle-detail-layout .vehicle-detail-primary-actions > .vehicle-detail-contact-action > span { white-space: nowrap; }
+  .vehicle-detail-layout .chip,
+  .vehicle-detail-layout #vehicleFeatures .flex.flex-wrap > *,
+  .vehicle-detail-layout p,
+  .vehicle-detail-layout .divide-y > .flex > span:last-child {
+    max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+  }
+  .vehicle-detail-layout .divide-y > .flex { align-items: flex-start; gap: 8px; }
+  .vehicle-detail-layout #vehicleSellerCard,
+  .vehicle-detail-layout #vehicleSellerContact,
+  .vehicle-detail-layout #vehicleSellerSocial { width: 100%; min-width: 0; }
+  .vehicle-detail-layout #vehicleSellerName,
+  .vehicle-detail-layout #vehicleSellerSub { overflow-wrap: anywhere; }
+  .vehicle-detail-layout #vehicleSellerContact > div,
+  .vehicle-detail-layout #vehicleSellerContact a,
+  .vehicle-detail-layout #vehicleSellerContact span {
+    min-width: 0; max-width: 100%; overflow-wrap: anywhere;
+  }
+}
+
+@container (min-width: 310px) {
+  .vehicle-detail-layout .vehicle-detail-primary-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vehicle-detail-layout .vehicle-detail-primary-actions > .vehicle-detail-contact-action {
+    grid-column: auto;
+  }
+}
+
+/* Messages search clear button: plain Browse-style navy X. */
+.msg-toolbar .msg-search-control #crmSearchClear{background:transparent!important;border:0!important;box-shadow:none!important;color:#10243A!important;font-size:0;transition:none!important}
+.msg-toolbar .msg-search-control #crmSearchClear::before{content:"\00D7";color:#10243A!important;font-size:21px;font-weight:600;line-height:1}
+.msg-toolbar .msg-search-control #crmSearchClear:hover{background:transparent!important;border-color:transparent!important;color:#10243A!important}
+.msg-toolbar .msg-search-control #crmSearchClear:hover::before{color:#10243A!important}
+.msg-toolbar .msg-search-control #crmSearchClear:focus-visible{outline:3px solid rgba(228,138,47,.48)!important;outline-offset:2px;box-shadow:none!important}
+
+
+/* HUFA private seller Messages workspace redesign.
+   This is the single final sizing and scroll-ownership layer for Messages. */
+.msg-page{min-width:0}
+.msg-workspace{min-width:0}
+.msg-workspace-grid{
+  display:grid;
+  grid-template-columns:minmax(310px,340px) minmax(0,1fr);
+  gap:16px;
+  align-items:stretch;
+  min-width:0;
+}
+.msg-inbox-panel{
+  display:flex;
+  min-width:0;
+  min-height:0;
+  height:auto;
+  flex-direction:column;
+  overflow:visible;
+  border:1px solid #E3E8EF;
+  border-radius:18px;
+  background:#fff;
+  box-shadow:0 8px 24px rgba(16,36,58,.055);
+}
+.msg-inbox-heading{
+  display:flex;
+  min-height:66px;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:13px 16px 10px;
+  border-bottom:1px solid #EDF0F4;
+}
+.msg-inbox-heading>div{min-width:0}
+.msg-inbox-kicker{margin:0 0 2px;color:#A85C14;font-size:.61rem;font-weight:850;letter-spacing:.13em}
+.msg-inbox-heading h2{margin:0;color:#10243A;font-size:1.03rem;font-weight:800;letter-spacing:-.02em}
+.msg-inbox-count{flex:0 0 auto;padding:5px 9px;border:1px solid #E6EAF0;border-radius:999px;color:#53657A;background:#F8FAFC;font-size:.67rem;font-weight:750;white-space:nowrap}
+.msg-workspace-toolbar{min-width:0;margin-bottom:14px}
+.msg-workspace-toolbar .msg-toolbar-card{margin:0;padding:14px 18px;border:1px solid #E3E8EF;border-radius:16px;background:#fff;box-shadow:0 6px 18px rgba(16,36,58,.045)}
+.msg-workspace-toolbar .msg-toolbar{display:grid;grid-template-columns:minmax(280px,1fr) auto;align-items:center;gap:22px}
+.msg-workspace-toolbar .msg-search-wrap{min-width:0}
+.msg-workspace-toolbar .msg-search-control{width:100%;max-width:none}
+.msg-workspace-toolbar .crm-search{min-height:44px;padding-right:52px}
+.msg-workspace-toolbar .msg-search-hint{display:none}
+.msg-workspace-toolbar .msg-filter-row{display:flex;min-width:0;align-items:center;gap:7px;flex-wrap:nowrap;overflow:visible}
+.msg-workspace-toolbar .crm-filter-btn{display:inline-flex;min-width:104px;min-height:42px;align-items:center;justify-content:center;gap:8px;padding:7px 13px;border:1px solid #E2E8F0;border-radius:11px;color:#53657A;background:#fff;font-size:.79rem;font-weight:750;white-space:nowrap}
+.msg-workspace-toolbar .crm-filter-btn.active{border-color:#D17720;color:#10243A;background:#E48A2F;box-shadow:0 3px 10px rgba(228,138,47,.16)}
+.msg-filter-count{display:inline-grid;min-width:22px;height:22px;place-items:center;padding:0 5px;border-radius:999px;color:#53657A;background:#F1F4F7;font-size:.68rem;font-weight:800;line-height:1}
+.msg-workspace-toolbar .crm-filter-btn.active .msg-filter-count{color:#10243A;background:rgba(255,255,255,.62)}
+.msg-workspace-toolbar .msg-search-results{margin:9px 2px 0;color:#64748B;font-size:.74rem;font-weight:650}
+.msg-inbox-panel .msg-list{
+  display:flex;
+  min-width:0;
+  min-height:0;
+  height:auto;
+  max-height:none;
+  flex:0 0 auto;
+  flex-direction:column;
+  gap:0;
+  overflow:visible;
+  padding:4px 12px 8px;
+}
+.msg-inbox-panel .message-conversation-card.msg-row{flex:0 0 auto;overflow:visible;border:0;border-bottom:1px solid #EDF0F4;border-radius:0;background:transparent;box-shadow:none}
+.msg-inbox-panel .message-conversation-card.msg-row:last-child{border-bottom:0}
+.msg-inbox-panel .message-conversation-card.msg-row.message-unread-card{border-left:3px solid #E48A2F;box-shadow:none}
+.msg-inbox-panel .message-conversation-card.msg-row:hover{transform:none;border-color:#E7D1BB;background:#FBFCFD;box-shadow:none}
+.msg-inbox-panel .msg-row-select{padding:9px 44px 9px 8px;border-radius:9px}
+.msg-inbox-panel .msg-row-avatar{width:40px;height:40px;flex-basis:40px}
+.msg-inbox-panel .msg-row-vehicle{gap:8px;margin-top:6px}
+.msg-inbox-panel .msg-row-vehicle-image{width:52px;height:40px;flex-basis:52px}
+.msg-inbox-panel .msg-row-preview{display:block;overflow:hidden;margin-top:6px;font-size:.76rem;line-height:1.4;text-overflow:ellipsis;white-space:nowrap}
+.msg-inbox-panel .msg-row-bottom{margin-top:6px}
+.msg-inbox-panel .msg-row-menu{top:7px;right:7px}
+.msg-inbox-panel .msg-row-status{gap:5px}
+.msg-inbox-panel .msg-row-status-read .msg-row-status-text{font-size:.65rem}
+.msg-inbox-panel .msg-row-active .msg-row-select{background:#FFF6EC}
+.msg-inbox-row-collapsed{display:none!important}
+.msg-inbox-panel.msg-inbox-expanded .msg-inbox-row-collapsed{display:block!important}
+.msg-inbox-expand{display:flex;width:calc(100% - 24px);min-height:40px;align-items:center;justify-content:center;gap:7px;margin:5px 12px 12px;padding:8px 12px;border:1px solid #E5EAF0;border-radius:10px;color:#33475E;background:#F8FAFC;font-size:.75rem;font-weight:750;cursor:pointer;transition:background .16s ease,border-color .16s ease,color .16s ease}
+.msg-inbox-expand:hover{border-color:#E8C9A9;color:#10243A;background:#FFF9F2}
+.msg-inbox-expand:focus-visible{outline:3px solid rgba(228,138,47,.4);outline-offset:2px}
+.msg-thread-col{
+  display:flex;
+  min-width:0;
+  min-height:0;
+  height:auto;
+  min-height:430px;
+  flex-direction:column;
+  position:relative;
+}
+.msg-thread-col>.msg-thread-placeholder,
+.msg-thread-panel:not(.hidden){min-width:0;min-height:0;height:100%;flex:1 1 auto}
+.msg-thread-col>.msg-empty-thread{height:auto;min-height:0;margin:auto;flex:0 1 auto;padding:28px 20px;border:1px dashed #D8E1EA;border-radius:18px;background:linear-gradient(145deg,#fff,#FAFBFC)}
+.msg-thread-active{
+  display:grid;
+  width:100%;
+  height:100%;
+  min-width:0;
+  min-height:0;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto minmax(0,1fr) auto;
+  overflow:hidden;
+  border:1px solid #E3E8EF;
+  border-radius:18px;
+  background:#fff;
+  box-shadow:0 8px 24px rgba(16,36,58,.055);
+}
+.msg-thread-active>.msg-chat-header{
+  grid-column:1;
+  grid-row:1;
+  display:flex;
+  min-width:0;
+  align-items:center;
+  gap:12px;
+  padding:14px 18px;
+  border-bottom:1px solid #EDF0F4;
+  background:#fff;
+}
+.msg-thread-active .msg-chat-header>.min-w-0{flex:1 1 auto}
+.msg-thread-active .msg-chat-title{font-size:1rem;font-weight:800}
+.msg-thread-active .msg-chat-sub{font-size:.72rem}
+.msg-thread-active .msg-chat-header-actions{flex:0 0 auto}
+.msg-vehicle-summary{
+  grid-column:1;
+  grid-row:2;
+  min-width:0;
+  margin:0 16px;
+  border-bottom:1px solid #E9EDF2;
+  background:#FBFCFD;
+}
+.msg-vehicle-summary>summary{
+  display:flex;
+  min-width:0;
+  min-height:66px;
+  align-items:center;
+  gap:11px;
+  padding:8px 2px;
+  list-style:none;
+  cursor:pointer;
+}
+.msg-vehicle-summary>summary::-webkit-details-marker{display:none}
+.msg-vehicle-summary-image{
+  display:block;
+  width:76px;
+  height:52px;
+  flex:0 0 76px;
+  border-radius:9px;
+  background:#E9EEF4;
+  object-fit:cover;
+}
+.msg-vehicle-summary-copy{display:flex;min-width:0;flex:1 1 auto;flex-direction:column;gap:3px}
+.msg-vehicle-summary-copy strong{overflow:hidden;color:#10243A;font-size:.8rem;font-weight:800;text-overflow:ellipsis;white-space:nowrap}
+.msg-vehicle-summary-copy>span{overflow:hidden;color:#64748B;font-size:.69rem;text-overflow:ellipsis;white-space:nowrap}
+.msg-vehicle-summary-price{flex:0 0 auto;color:#A85C14;font-size:.78rem;font-weight:850;white-space:nowrap}
+.msg-vehicle-summary-toggle{display:grid;width:28px;height:28px;flex:0 0 28px;place-items:center;border:1px solid #E3E8EF;border-radius:50%;color:#53657A;background:#fff;font-size:1rem;transition:transform .16s ease}
+.msg-vehicle-summary[open] .msg-vehicle-summary-toggle{transform:rotate(180deg)}
+.msg-vehicle-summary-expanded{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 0 10px 87px;color:#64748B;font-size:.72rem}
+.msg-vehicle-summary-expanded>span{display:flex;flex-direction:column;gap:2px}
+.msg-vehicle-summary-expanded strong{color:#10243A}
+.msg-vehicle-summary-expanded .btn{min-height:34px;padding:6px 10px;font-size:.7rem}
+.msg-thread-active>.message-thread-shell{
+  grid-column:1;
+  grid-row:3;
+  width:100%;
+  height:auto;
+  min-width:0;
+  min-height:0;
+  max-height:none;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:18px 22px;
+}
+.msg-thread-active>.message-compose-shell{
+  grid-column:1;
+  grid-row:4;
+  position:static;
+  z-index:auto;
+  min-width:0;
+  padding:12px 16px;
+  border-top:1px solid #E9EDF2;
+  background:#fff;
+}
+.msg-thread-active .message-bubble{margin-bottom:3px}
+.msg-thread-active .message-received{border:1px solid #E5EAF0;border-radius:16px 16px 16px 5px}
+.msg-thread-active .message-sent{border-radius:16px 16px 5px 16px;background:#10243A}
+.msg-thread-active .message-bubble-footer{display:flex;align-items:center;justify-content:flex-end;gap:9px}
+.msg-thread-active .message-bubble-time{font-variant-numeric:tabular-nums}
+.msg-thread-active .message-status{font-size:.67rem}
+.msg-row-active .msg-row-select{background:linear-gradient(180deg,rgba(228,138,47,.08),rgba(228,138,47,.025))}
+.msg-inbox-panel .message-conversation-card.msg-row{border-radius:13px;box-shadow:none}
+.msg-inbox-panel .message-conversation-card.msg-row:hover{transform:none;border-color:rgba(228,138,47,.4);box-shadow:0 4px 12px rgba(16,36,58,.055)}
+.msg-inbox-panel .msg-empty-state{flex:1 0 auto;align-content:center;padding:26px 18px}
+.msg-thread-error{margin:auto;max-width:620px}
+@media(min-width:821px){
+  .msg-workspace-grid{
+    height:auto;
+    min-height:0;
+    grid-template-rows:minmax(0,1fr);
+  }
+  .msg-inbox-panel{height:auto;min-height:430px}
+  .msg-thread-col{height:auto;min-height:430px}
+  .msg-thread-panel:not(.hidden) .msg-thread-card.msg-thread-active{height:100%;min-height:0}
+}
+@media(min-width:1024px){
+  .msg-workspace-grid{height:max(320px,min(66dvh,calc(100dvh - 360px)));align-items:stretch}
+  .msg-inbox-panel{min-height:0;overflow:hidden}
+  .msg-inbox-panel .msg-list{min-height:0;flex:1 1 auto;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+  .msg-inbox-row-collapsed{display:block!important}
+  .msg-inbox-expand{display:none}
+}
+@media(min-width:821px) and (max-width:1023px){
+  .msg-workspace-grid{grid-template-columns:minmax(240px,.8fr) minmax(0,1.55fr);gap:12px}
+  .msg-workspace-toolbar .msg-toolbar-card{padding:11px 13px}
+  .msg-workspace-toolbar .msg-toolbar{grid-template-columns:minmax(220px,1fr) auto;gap:12px}
+  .msg-workspace-toolbar .crm-filter-btn{min-width:88px;gap:5px;padding:7px 8px;font-size:.74rem}
+  .msg-inbox-panel .msg-list{padding:4px 9px 8px}
+  .msg-inbox-panel .msg-row-select{padding-right:40px;padding-left:11px}
+  .msg-inbox-panel .msg-row-avatar{width:36px;height:36px}
+  .msg-thread-active>.msg-chat-header{gap:8px;padding:12px}
+  .msg-thread-active .msg-chat-header-actions{gap:5px}
+  .msg-thread-active .msg-chat-header-actions .btn{padding:6px 8px}
+  .msg-vehicle-summary{margin:0 12px}
+}
+@media(max-width:820px){
+  .msg-workspace-toolbar{margin-bottom:12px}
+  .msg-workspace-toolbar .msg-toolbar-card{padding:12px;border-radius:14px}
+  .msg-workspace-toolbar .msg-toolbar{grid-template-columns:minmax(0,1fr);gap:10px}
+  .msg-workspace-toolbar .msg-filter-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .msg-workspace-toolbar .crm-filter-btn{min-width:0;min-height:42px;gap:6px;padding:7px 5px;font-size:.75rem}
+  .msg-workspace-grid{display:block;height:auto;min-height:0}
+  .msg-inbox-panel{height:auto;min-height:0;overflow:visible;border-radius:15px}
+  .msg-inbox-panel .msg-list{height:auto;max-height:none;overflow:visible;padding:4px 9px 8px}
+  .msg-inbox-row-collapsed{display:block!important}
+  .msg-inbox-panel.msg-inbox-expanded .msg-inbox-row-collapsed{display:block!important}
+  .msg-inbox-expand{display:none}
+  .msg-thread-col{display:none;height:auto}
+  .msg-mobile-chat-open .msg-toolbar-card,.msg-mobile-chat-open .hufa-page-heading{display:none}
+  .msg-mobile-chat-open .msg-workspace-toolbar{display:none}
+  .msg-mobile-chat-open .msg-workspace-grid{
+    display:block;
+    height:calc(100dvh - 176px);
+    min-height:0;
+  }
+  .msg-mobile-chat-open .msg-inbox-panel{display:none}
+  .msg-mobile-chat-open .msg-thread-col{display:flex;height:100%;min-height:0}
+  .msg-mobile-chat-open .msg-thread-panel:not(.hidden){height:100%;min-height:0}
+  .msg-thread-col>.msg-empty-thread{min-height:250px;margin:0}
+  .msg-thread-active{
+    grid-template-rows:auto auto minmax(0,1fr) auto;
+    border-radius:14px;
+  }
+  .msg-thread-active>.msg-chat-header{flex-wrap:wrap;gap:8px;padding:9px 10px}
+  .msg-back-button{display:inline-flex;align-items:center;gap:5px}
+  .msg-thread-active .msg-chat-header>.min-w-0{flex:1 1 calc(100% - 145px)}
+  .msg-thread-active .msg-chat-header-actions{gap:5px}
+  .msg-thread-active .msg-chat-header-actions .btn{min-height:38px;padding:7px 9px}
+  .msg-vehicle-summary{margin:0 10px}
+  .msg-vehicle-summary>summary{min-height:58px;gap:8px}
+  .msg-vehicle-summary-image{width:62px;height:44px;flex-basis:62px}
+  .msg-vehicle-summary-copy strong{font-size:.74rem}
+  .msg-vehicle-summary-copy>span{font-size:.65rem}
+  .msg-vehicle-summary-price{font-size:.7rem}
+  .msg-vehicle-summary-toggle{width:25px;height:25px;flex-basis:25px}
+  .msg-vehicle-summary-expanded{padding-left:70px}
+  .msg-thread-active>.message-thread-shell{padding:12px;scroll-padding-bottom:12px}
+  .msg-thread-active .message-bubble{max-width:90%;padding:10px 12px}
+  .msg-thread-active>.message-compose-shell{padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+  .msg-compose .message-reply-box{min-height:50px;max-height:96px;padding:8px 11px;font-size:16px}
+  .msg-compose-actions{margin-top:6px}
+  .msg-compose-actions .btn{min-height:40px}
+}
+@media(max-width:420px){
+  .msg-workspace-toolbar .msg-toolbar-card{padding:10px}
+  .msg-workspace-toolbar .msg-filter-row{gap:5px}
+  .msg-workspace-toolbar .crm-filter-btn{min-height:40px;gap:4px;padding:6px 3px;font-size:.7rem}
+  .msg-inbox-heading{min-height:58px;padding:11px 12px 8px}
+  .msg-inbox-panel .crm-filter-btn{min-height:38px;padding:6px 5px;font-size:.69rem}
+  .msg-inbox-panel .msg-list{gap:8px;padding:9px}
+  .msg-thread-active>.msg-chat-header{gap:6px}
+  .msg-thread-active .msg-chat-header>.min-w-0{flex-basis:calc(100% - 135px)}
+  .msg-back-button{padding:6px 7px;font-size:.7rem}
+}
+@media(max-width:360px){
+  .msg-vehicle-summary>summary{gap:6px}
+  .msg-vehicle-summary-image{width:54px;height:40px;flex-basis:54px}
+  .msg-vehicle-summary-price{font-size:.66rem}
+  .msg-vehicle-summary-expanded{padding-left:60px}
+}
+/* HUFA CRM Phase 2: focused lead workspace and compact vehicle cards. */
+#crmView .crm-profile-activity{margin-top:14px;padding:16px;border:1px solid #dbe6f1;border-radius:16px;background:#f8fbff}
+#crmView .crm-profile-activity-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+#crmView .crm-profile-workspace-actions{display:flex;flex-wrap:wrap;gap:8px}
+#crmView .crm-profile-workspace-actions button{min-height:38px;padding:0 13px;border:0;border-radius:9px;color:#fff;font-weight:650;background:#092d69}
+#crmView .crm-profile-workspace{margin-top:10px}
+#crmView .crm-profile-actions .crm-status-switch{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+#crmView .crm-profile-actions .crm-status-switch .crm-status-control{display:flex;align-items:center;justify-content:center;min-width:0;min-height:36px;padding:0 8px;border:1px solid #092D69;border-radius:9px;color:#fff;background:#092D69;font-size:13px;font-weight:600;line-height:1.2;transition:background-color .16s,border-color .16s,box-shadow .16s}
+#crmView .crm-profile-actions .crm-status-switch .crm-status-control:hover{background:#061F4A;border-color:#061F4A}
+#crmView .crm-profile-actions .crm-status-switch .crm-status-control.is-active{color:#08111F;background:#E48A2F;border-color:#E48A2F}
+#crmView .crm-profile-actions .crm-status-switch .crm-status-control.is-active:hover{color:#08111F;background:#E48A2F;border-color:#E48A2F}
+#crmView .crm-profile-actions .crm-status-switch .crm-status-control:focus-visible{outline:3px solid #F47700;outline-offset:2px}
+#crmView .crm-from-messages{display:inline-flex;align-items:center;border:1px solid rgba(244,119,0,.3);border-radius:999px;padding:2px 8px;background:rgba(244,119,0,.08);color:#A84B00;font-size:10px;font-weight:750;letter-spacing:.04em;text-transform:uppercase}
+#crmView .crm-conversation-messages{display:flex;flex-direction:column;gap:10px;max-height:52vh;min-height:220px;overflow:auto;padding:12px;border:1px solid #dbe6f1;border-radius:14px;background:#f7f9fc}
+#crmView .crm-conversation-message{max-width:min(85%,620px);padding:11px 13px;border:1px solid #dbe6f1;border-radius:13px;background:#fff;box-shadow:0 2px 8px rgba(16,36,58,.05)}
+#crmView .crm-conversation-message.is-dealership{align-self:flex-end;border-color:rgba(244,119,0,.28);background:#fff8f1}
+#crmView .crm-conversation-message.is-customer{align-self:flex-start}
+#crmView .crm-conversation-attachment{display:inline-block;max-width:min(100%,320px);margin:5px 0;color:#092d69;font-size:12px;text-decoration:underline;overflow-wrap:anywhere}
+#crmView .crm-conversation-attachment img{display:block;max-width:100%;max-height:240px;border-radius:9px;object-fit:cover}
+#crmView .crm-conversation-message p{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;color:#10243A;font-size:14px}
+#crmView .crm-conversation-sender,#crmView .crm-conversation-message time{display:block;color:#64748b;font-size:11px}
+#crmView .crm-conversation-composer{display:flex;align-items:flex-end;gap:10px;margin-top:12px}
+#crmView .crm-conversation-composer textarea{flex:1;min-width:0;resize:vertical}
+#crmView .crm-conversation-feedback{min-height:18px;margin-top:5px;color:#52637a;font-size:12px}
+@media(max-width:640px){#crmView .crm-conversation-composer{align-items:stretch;flex-direction:column}#crmView .crm-conversation-composer button{min-height:42px}}
+#crmView #crmConversationPane:not(.hidden){display:flex;flex-direction:column;gap:12px;min-width:0;padding:14px;border:1px solid #d9e3ef;border-radius:16px;background:#fff;box-shadow:0 4px 18px rgba(16,36,58,.05)}
+#crmView .crm-conversation-header{display:flex;align-items:center;gap:12px;padding:0 2px 12px;border-bottom:1px solid #e5edf5}
+#crmView .crm-conversation-header-avatar{display:grid;flex:0 0 42px;place-items:center;width:42px;height:42px;border-radius:13px;background:#eaf2fb;color:#092d69;font-size:17px;font-weight:750}
+#crmView .crm-conversation-header-copy{min-width:0;flex:1}
+#crmView .crm-conversation-eyebrow{display:block;color:#9a570b;font-size:10px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
+#crmView .crm-conversation-header-copy h3{margin:2px 0;color:#092d69;font-size:16px;font-weight:750;line-height:1.3}
+#crmView .crm-conversation-header-copy p{margin:0;color:#64748b;font-size:12px;overflow-wrap:anywhere}
+#crmView .crm-conversation-live-label{flex:0 0 auto;padding:5px 9px;border:1px solid #d9eaf8;border-radius:999px;background:#f3f8fd;color:#305579;font-size:10px;font-weight:700}
+#crmView .crm-conversation-messages{gap:12px;min-height:320px;max-height:min(66vh,720px);padding:16px;overscroll-behavior:contain;scroll-behavior:smooth;background:#f7f9fc}
+#crmView .crm-conversation-message{width:fit-content;max-width:min(78%,620px);padding:11px 14px;border-radius:14px;box-shadow:0 2px 7px rgba(16,36,58,.045)}
+#crmView .crm-conversation-message.is-customer{border-top-left-radius:5px}
+#crmView .crm-conversation-message.is-dealership{border-top-right-radius:5px}
+#crmView .crm-conversation-sender{margin-bottom:4px;color:#39536f;font-size:11px;font-weight:750}
+#crmView .crm-conversation-message.is-dealership .crm-conversation-sender{text-align:right;color:#9a570b}
+#crmView .crm-conversation-message p{margin:0 0 8px;font-size:14px;line-height:1.55}
+#crmView .crm-conversation-message time{color:#718096;font-size:10px;text-align:right}
+#crmView .crm-conversation-composer{align-items:stretch;gap:10px;margin:0;padding:10px;border:1px solid #d5dfeb;border-radius:14px;background:#fff;box-shadow:0 2px 8px rgba(16,36,58,.04)}
+#crmView .crm-conversation-composer textarea{min-height:74px;padding:11px 12px;border:1px solid #dbe4ef;border-radius:10px;background:#fdfefe;color:#10243A;line-height:1.5}
+#crmView .crm-conversation-composer textarea:focus{border-color:#6f91b8;outline:3px solid rgba(217,234,248,.8)}
+#crmView .crm-conversation-composer button{align-self:flex-end;min-width:132px;min-height:44px;padding:0 18px;border-radius:10px;font-weight:750;transition:transform .15s,filter .15s,opacity .15s}
+#crmView .crm-conversation-composer button:hover:not(:disabled){filter:brightness(.96);transform:translateY(-1px)}
+#crmView .crm-conversation-composer button:focus-visible{outline:3px solid rgba(9,45,105,.28);outline-offset:2px}
+#crmView .crm-conversation-composer button:disabled{cursor:wait;opacity:.68}
+#crmView .crm-conversation-empty,#crmView .crm-conversation-loading,#crmView .crm-conversation-error{margin:auto;color:#61738a;font-size:13px;text-align:center}
+@media(max-width:1024px){#crmView .crm-conversation-messages{min-height:280px;max-height:58vh}#crmView .crm-conversation-message{max-width:86%}}
+@media(max-width:640px){#crmView #crmConversationPane{gap:10px;padding:10px;border-radius:13px}#crmView .crm-conversation-header{gap:9px;padding-bottom:10px}#crmView .crm-conversation-header-avatar{flex-basis:36px;width:36px;height:36px}#crmView .crm-conversation-header-copy h3{font-size:14px}#crmView .crm-conversation-live-label{padding:4px 7px;font-size:9px}#crmView .crm-conversation-messages{min-height:260px;max-height:55vh;padding:10px}#crmView .crm-conversation-message{max-width:94%;padding:10px 11px}#crmView .crm-conversation-composer{flex-direction:column;padding:8px}#crmView .crm-conversation-composer textarea{min-height:82px}#crmView .crm-conversation-composer button{align-self:stretch;min-height:46px}}
+#crmView .crm-profile-vehicle-card{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;min-height:104px}
+#crmView .crm-profile-vehicle-card>.relative{height:104px}
+#crmView .crm-profile-vehicle-card .crm-veh-img{height:104px;max-height:104px;object-fit:cover}
+#crmView .crm-profile-vehicle-card>.p-4{padding:10px 12px}
+#crmView .crm-profile-vehicle-card .p-4>p{margin-top:3px}
+@media(max-width:1024px){#crmView .crm-profile-actions .crm-status-switch{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){#crmView .crm-profile-activity{padding:11px}#crmView .crm-profile-activity-head{align-items:flex-start;flex-direction:column}#crmView .crm-profile-workspace-actions{width:100%}#crmView .crm-profile-workspace-actions button{flex:1 1 auto;min-height:42px}#crmView .crm-profile-vehicle-card{grid-template-columns:88px minmax(0,1fr);min-height:88px}#crmView .crm-profile-vehicle-card>.relative,#crmView .crm-profile-vehicle-card .crm-veh-img{height:88px;max-height:88px}}
+
+/* CRM Sort By control follows the dashboard's compact navy and orange controls. */
+#crmView .crm-lead-view-toolbar{flex-wrap:wrap}
+#crmView .crm-lead-sort-control{display:inline-flex;align-items:center;gap:8px;color:#40536B;font-size:11px;font-weight:750;line-height:1;white-space:nowrap}
+#crmView .crm-lead-sort-control select{appearance:none;min-width:154px;min-height:38px;padding:0 34px 0 12px;border:1px solid #D2DEEA;border-radius:10px;color:#0A192F;background-color:#FFF;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23092D69' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 1px 3px rgba(10,25,47,.05);transition:border-color .15s ease,background-color .15s ease,box-shadow .15s ease}
+#crmView .crm-lead-sort-control select:hover{border-color:#AFC3D9;background-color:#F8FBFF}
+#crmView .crm-lead-sort-control select:focus-visible{border-color:#092D69;outline:0;box-shadow:inset 3px 0 0 #E48A2F,0 0 0 3px rgba(9,45,105,.12)}
+#crmView .crm-lead-sort-control select option{color:#0A192F;background:#FFF}
+#crmView .crm-lead-sort-control select option:checked{color:#FFF;background:#092D69}
+@media(max-width:767.98px){#crmView .crm-lead-view-toolbar{align-items:center;flex-direction:row;justify-content:flex-start;gap:8px}#crmView .crm-lead-sort-control{flex:1 1 190px}#crmView .crm-lead-sort-control select{flex:1;min-width:0}#crmView .crm-lead-view-label{margin-left:auto}#crmView .crm-lead-view-switch{flex:1 1 100%;width:100%}}
+
+/* HUFA Messages inbox row hierarchy polish. Keep list structure, actions,
+   and all existing responsive layout rules intact. */
+.msg-list .message-conversation-card.msg-row{border:1px solid #E4EAF1;border-radius:13px;background:#FFFFFF;box-shadow:0 2px 8px rgba(10,25,47,.035)}
+.msg-list .message-conversation-card.msg-row:hover{border-color:#C7D7E8;background:#FFFFFF;box-shadow:0 5px 14px rgba(10,25,47,.07)}
+.msg-list .message-conversation-card.msg-row.message-unread-card{border-left:3px solid #E48A2F;background:#FFFCF8}
+.msg-list .msg-row-select{padding-top:13px;padding-bottom:13px}
+.msg-list .msg-row-top{gap:10px}
+.msg-list .msg-row-avatar{flex:0 0 42px;border:2px solid #F1F5F9}
+.msg-list .msg-row-title{color:#092D69;font-size:.96rem;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+.msg-list .msg-row-meta{color:#718096;font-size:.7rem;font-weight:600;line-height:1.35}
+.msg-list .msg-row-status{align-self:flex-start;flex:0 0 auto}
+.msg-list .msg-row-status-read .msg-row-status-text{color:#718096;font-variant-numeric:tabular-nums}
+.msg-list .msg-row-status-unread .message-unread-badge{background:#E48A2F;color:#10243A;font-variant-numeric:tabular-nums}
+.msg-list .msg-row-vehicle{margin-top:9px}
+.msg-list .msg-row-vehicle-title{color:#40536B;font-size:.77rem;font-weight:650}
+.msg-list .msg-row-preview{display:-webkit-box;min-width:0;overflow:hidden;margin-top:8px;color:#344256;font-size:.8rem;line-height:1.45;text-overflow:ellipsis;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.msg-list .msg-row-bottom{align-items:center;justify-content:flex-start;gap:8px;margin-top:7px}
+.msg-list .msg-row-time{color:#718096;font-size:.68rem;font-variant-numeric:tabular-nums}
+.msg-list .msg-row-pin{margin-left:auto;border:1px solid #D9EAF8;border-radius:999px;padding:3px 8px;color:#092D69;background:#F2F8FD;font-size:.64rem;font-weight:750}
+.msg-list .msg-row-active{border-color:#E48A2F;box-shadow:0 0 0 2px rgba(228,138,47,.14)}
+.msg-list .msg-row-active .msg-row-select,.msg-inbox-panel .msg-row-active .msg-row-select{background:#FFF7ED}
+.msg-inbox-panel .msg-row-select{padding-top:11px;padding-bottom:11px}
+.msg-inbox-panel .msg-row-preview{display:-webkit-box;overflow:hidden;margin-top:8px;font-size:.78rem;line-height:1.45;text-overflow:ellipsis;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.msg-inbox-panel .msg-row-bottom{align-items:center;gap:8px;margin-top:7px}
+.msg-inbox-panel .msg-row-pin{margin-left:auto;border:1px solid #D9EAF8;border-radius:999px;padding:3px 8px;color:#092D69;background:#F2F8FD;font-size:.64rem;font-weight:750}
+
+/* HUFA active conversation polish: desktop thread panel only.
+   Inbox rows and tablet/mobile layout rules remain unchanged. */
+@media(min-width:1024px){
+  .msg-thread-active{border-color:#DCE6F0;box-shadow:0 12px 32px rgba(9,45,105,.08)}
+  .msg-thread-active>.msg-chat-header{gap:11px;padding:10px 16px;border-bottom-color:#E5EDF5}
+  .msg-thread-active .msg-header-avatar{width:42px;height:42px;flex-basis:42px;border:2px solid #EAF2F9;box-shadow:0 2px 7px rgba(9,45,105,.1)}
+  .msg-thread-active .msg-chat-title{color:#092D69;font-size:.98rem;font-weight:800;line-height:1.2}
+  .msg-thread-active .msg-chat-sub{margin-top:3px;color:#64748B;font-size:.7rem;font-weight:600;line-height:1.3}
+  .msg-thread-active .msg-chat-header-actions{gap:7px}
+  .msg-thread-active .msg-chat-header-actions>.btn{min-height:34px;padding:6px 10px;font-size:.7rem}
+  .msg-thread-active .msg-header-menu summary{width:34px;height:34px}
+  .msg-thread-active .msg-vehicle-summary{margin-right:14px;margin-left:14px;border-bottom-color:#E2EAF2;background:#F8FBFE}
+  .msg-thread-active .msg-vehicle-summary>summary{min-height:58px;gap:10px;padding:5px 2px}
+  .msg-thread-active .msg-vehicle-summary-image{width:68px;height:46px;flex-basis:68px}
+  .msg-thread-active .msg-vehicle-summary-copy strong{color:#092D69;font-size:.78rem}
+  .msg-thread-active .message-thread-shell{min-height:0;padding:16px 20px;background:#F5F8FC;overscroll-behavior:contain;scrollbar-gutter:stable}
+  .msg-thread-active .message-bubble{width:fit-content;max-width:min(72%,680px);margin-bottom:10px;padding:10px 14px;border-radius:15px}
+  .msg-thread-active .message-received{border:1px solid #DCE6F0;border-left:3px solid #E48A2F;border-radius:15px 15px 15px 5px;color:#1F2E42;background:#FFFFFF;box-shadow:0 2px 6px rgba(9,45,105,.045)}
+  .msg-thread-active .message-sent{border:1px solid #092D69;border-radius:15px 15px 5px 15px;color:#FFFFFF;background:#092D69;box-shadow:0 3px 8px rgba(9,45,105,.16)}
+  .msg-thread-active .message-bubble-text{font-size:.86rem;line-height:1.55;overflow-wrap:anywhere;white-space:pre-wrap}
+  .msg-thread-active .message-bubble-footer{align-items:center;gap:8px;margin-top:5px}
+  .msg-thread-active .message-bubble-time{margin-top:0;color:#64748B;font-size:.64rem;font-weight:600;line-height:1.2;opacity:1}
+  .msg-thread-active .message-sent .message-bubble-time{color:#D5E4F4}
+  .msg-thread-active .message-status{color:#D5E4F4;font-size:.62rem;font-weight:700}
+  .msg-thread-active .message-attachments{gap:8px;margin-top:10px}
+  .msg-thread-active .message-image-link{max-width:300px;border:1px solid #DCE6F0;border-radius:12px;overflow:hidden}
+  .msg-thread-active .message-image-preview{max-height:260px;border:0;border-radius:0;object-fit:contain;background:#EEF3F8}
+  .msg-thread-active .message-file-card{max-width:360px;padding:10px 12px;border:1px solid rgba(255,255,255,.14);border-radius:11px;background:rgba(255,255,255,.09);color:inherit;overflow-wrap:anywhere}
+  .msg-thread-active .message-received .message-file-card{border-color:#DCE6F0;background:#F7FAFD;color:#26364D}
+  .msg-thread-active .message-compose-shell{padding:10px 14px;border-top:1px solid #E2EAF2;background:#FFFFFF}
+  .msg-thread-active .msg-compose .message-reply-box{min-height:54px;max-height:120px;padding:10px 12px;border-color:#CBD8E5;border-radius:11px;color:#172B45;background:#FFFFFF;font-size:.86rem;line-height:1.5;resize:vertical}
+  .msg-thread-active .msg-compose .message-reply-box:focus{border-color:#092D69;box-shadow:0 0 0 3px rgba(9,45,105,.11)}
+  .msg-thread-active .msg-compose-actions{gap:10px;margin-top:7px}
+  .msg-thread-active .msg-compose-hint{color:#738298;font-size:.68rem}
+  .msg-thread-active .msg-compose-actions .btn{min-height:38px;padding:7px 14px;border-radius:9px;font-size:.74rem}
+}
+/* Converted CRM Overview: compact context from the three latest Messages. */
+#crmView .crm-profile-latest-message .crm-profile-recent-messages{display:grid;gap:0;margin:10px 0 0;padding:0;list-style:none}
+#crmView .crm-profile-recent-message{min-width:0;padding:9px 0;border-top:1px solid #E2E8F0}
+#crmView .crm-profile-recent-message-meta{display:flex;min-width:0;align-items:baseline;justify-content:space-between;gap:8px}
+#crmView .crm-profile-recent-sender{color:#092D69;font-size:11px;font-weight:800}
+#crmView .crm-profile-recent-message-meta time{flex:0 0 auto;color:#718096;font-size:10px;font-variant-numeric:tabular-nums}
+#crmView .crm-profile-recent-message-text{display:-webkit-box;overflow:hidden;margin:3px 0 0;color:#334155;font-size:12px;line-height:1.45;text-overflow:ellipsis;white-space:normal;overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#crmView .crm-profile-recent-empty,#crmView .crm-profile-recent-error{margin:10px 0 0;color:#64748B;font-size:12px;line-height:1.45}
+#crmView .crm-profile-recent-error{color:#9A3412}
+
+/* HUFA mobile dealer dashboard and CRM layout (phone widths only).
+   Keep the tablet and desktop rules above intact. */
+@media (max-width: 820px) {
+  .dashboard-shell {
+    padding: 8px 10px 20px;
+  }
+  .dashboard-mobile-topbar {
+    min-height: 48px;
+    margin-bottom: 10px;
+    gap: 10px;
+  }
+  .dashboard-mobile-menu {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 13px;
+    color: #fff;
+    background: #092D69;
+    border-color: rgba(255,255,255,.2);
+  }
+  .dashboard-mobile-topbar img {
+    height: 34px;
+    max-width: min(48vw, 190px);
+  }
+  #dashboardView,
+  #dashboardView > *,
+  #crmView,
+  #crmView > *,
+  #crmView #crmPipelineCard,
+  #crmView #crmLeadTable,
+  #crmView .crm-profile-view,
+  #crmView .crm-profile-main,
+  #crmView .crm-profile-side {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+  #dashboardView .dealer-dashboard-overview {
+    gap: 12px;
+  }
+  #dashboardView .dealer-overview-welcome {
+    gap: 12px;
+    padding: 14px;
+    border-radius: 13px;
+  }
+  #dashboardView .dealer-overview-brand {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+  #dashboardView .dealer-overview-logo {
+    width: min(132px, 36vw);
+    max-height: 40px;
+  }
+  #dashboardView .dealer-overview-kpis {
+    gap: 8px;
+  }
+  #dashboardView .dealer-overview-kpi {
+    min-width: 0;
+    min-height: 100px;
+    padding: 11px;
+    border-radius: 11px;
+  }
+  #dashboardView .dealer-overview-kpi-value {
+    overflow-wrap: anywhere;
+    font-size: clamp(18px, 6vw, 24px);
+  }
+  #dashboardView .dealer-overview-panel {
+    min-width: 0;
+    padding: 13px;
+    border-radius: 12px;
+  }
+  #dashboardView .dealer-overview-chart-controls {
+    gap: 7px;
+  }
+  #crmView {
+    display: grid;
+    gap: 10px;
+  }
+  #crmView .hufa-page-heading,
+  #crmView #crmPipelineCard {
+    border-radius: 13px;
+  }
+  #crmView .hufa-page-heading {
+    padding: 12px 14px;
+  }
+  #crmView #crmPipelineCard {
+    padding: 13px !important;
+  }
+  #crmView #crmPipelineCard > .flex {
+    gap: 10px;
+    margin-bottom: 12px !important;
+  }
+  #crmView #crmPipelineCard h2 {
+    font-size: clamp(19px, 5vw, 22px) !important;
+    line-height: 1.2;
+  }
+  #crmView #crmPipelineCard h2 span {
+    font-size: 13px !important;
+  }
+  #crmView #crmPipelineCard p.text-sm {
+    max-width: 42ch;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  #crmView #crmPipelineCard > .flex > .flex.flex-col {
+    width: 100%;
+    min-width: 0;
+    gap: 8px;
+  }
+  #crmView #crmSearchRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: 100%;
+    gap: 7px;
+  }
+  #crmView #crmSearchRow .dashboard-search-input {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 44px;
+    padding: 10px 11px;
+    font-size: 14px;
+  }
+  #crmView #crmSearchRow .btn {
+    min-height: 44px;
+    height: 44px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+  #crmView #crmFilterRow {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 0;
+    margin-top: 0;
+    overflow: visible;
+  }
+  #crmView #crmFilterRow .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 39px;
+    height: auto;
+    padding: 6px 4px;
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+  #crmView #crmFilterRow .crm-filter-count {
+    margin-left: 3px;
+  }
+  #crmView .crm-lead-view-toolbar {
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 7px;
+    margin-bottom: 7px;
+  }
+  #crmView .crm-lead-sort-control {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1px solid #D9EAF8;
+    border-radius: 9px;
+    background: #fff;
+  }
+  #crmView .crm-lead-sort-control select {
+    flex: 0 1 68%;
+    width: 68%;
+    min-width: 0;
+    min-height: 38px;
+    padding-left: 8px;
+    padding-right: 27px;
+    font-size: 11px;
+  }
+  #crmView .crm-lead-view-label {
+    align-self: center;
+    margin: 0;
+    font-size: 9px;
+  }
+  #crmView .crm-lead-view-switch {
+    display: flex;
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    padding: 3px;
+    gap: 3px;
+    border-radius: 10px;
+  }
+  #crmView .crm-lead-view-option {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 40px;
+    gap: 5px;
+    padding: 0 5px;
+    font-size: 11px;
+  }
+  #crmView .crm-lead-view-option-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] {
+    gap: 9px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-card {
+    gap: 9px;
+    padding: 11px;
+    border-radius: 12px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-avatar {
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-name {
+    font-size: 15px;
+    line-height: 1.25;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-sub,
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-contact {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-actions {
+    gap: 6px;
+    padding-top: 7px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-actions .crm-btn-primary,
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-actions .crm-btn-block.crm-btn-whatsapp {
+    min-height: 42px;
+  }
+  #crmView #crmLeadTable[data-view-mode="compact"] .crm-compact-row {
+    gap: 7px;
+    padding: 9px;
+    border-radius: 11px;
+  }
+  #crmView #crmLeadTable[data-view-mode="compact"] .crm-compact-main {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  #crmView #crmLeadTable[data-view-mode="compact"] .crm-compact-actions {
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-left: auto;
+  }
+  #crmView .crm-profile-breadcrumb {
+    gap: 6px;
+  }
+  #crmView .crm-profile-header {
+    padding: 0 0 9px;
+  }
+  #crmView .crm-profile-actions {
+    gap: 8px;
+  }
+  #crmView .crm-primary-action-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #crmView .crm-primary-action-row .crm-icon-btn {
+    min-width: 0;
+    min-height: 42px;
+  }
+  #crmView .crm-status-switch {
+    gap: 6px;
+  }
+  #crmView .crm-status-switch button {
+    min-height: 40px;
+    padding: 0 5px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  #crmView .crm-profile-grid {
+    gap: 9px;
+  }
+  #crmView .crm-profile-side > .rounded-\[18px\],
+  #crmView .crm-profile-main > .rounded-\[18px\] {
+    padding: 11px;
+    border-radius: 12px;
+  }
+  #crmView .crm-profile-vehicle-card {
+    grid-template-columns: 76px minmax(0, 1fr);
+    min-height: 80px;
+  }
+  #crmView .crm-profile-vehicle-card > .relative,
+  #crmView .crm-profile-vehicle-card .crm-veh-img {
+    height: 80px;
+    max-height: 80px;
+  }
+  #crmView .crm-profile-vehicle-card > .p-4 {
+    min-width: 0;
+    padding: 8px;
+  }
+  #crmView .crm-profile-workspace-tabs {
+    gap: 5px;
+    margin-bottom: 9px;
+    padding: 3px 1px 7px;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+  #crmView .crm-profile-workspace-tabs button {
+    min-height: 40px;
+    padding: 0 11px;
+    white-space: nowrap;
+  }
+  #crmView #crmConversationPane:not(.hidden) {
+    min-width: 0;
+    padding: 10px;
+  }
+  #crmView .crm-conversation-messages {
+    min-height: 230px;
+    max-height: 48vh;
+    padding: 9px;
+  }
+  #crmView .crm-conversation-message {
+    max-width: 94%;
+    padding: 9px 10px;
+  }
+  #crmView .crm-conversation-composer {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    flex-direction: column;
+    gap: 7px;
+    padding: 8px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+  #crmView .crm-conversation-composer textarea {
+    width: 100%;
+    min-height: 66px;
+    max-height: 120px;
+    font-size: 16px;
+  }
+  #crmView .crm-conversation-composer button {
+    align-self: stretch;
+    min-width: 0;
+    min-height: 42px;
+  }
+}
+
+/* HUFA CRM desktop quick-action sizing. Let labels keep their natural width;
+   the toolbar wraps as a row when the available space requires it. */
+@media (min-width: 1024px) {
+  #crmView .crm-profile-quick-actions {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    width: 100%;
+    max-width: 100%;
+  }
+  #crmView .crm-profile-quick-actions > a,
+  #crmView .crm-profile-quick-actions > button {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: max-content;
+    min-height: 40px;
+    padding: 0 12px;
+    white-space: nowrap;
+    word-break: normal;
+    overflow-wrap: normal;
+    box-shadow: 0 2px 6px rgba(10,25,47,.1);
+  }
+  #crmView .crm-profile-quick-actions .crm-quick-action-icon {
+    display: block;
+    flex: 0 0 17px;
+    width: 17px;
+    height: 17px;
+  }
+}
+
+/* Keep the compact mobile view label and segmented control together at the
+   right edge of their row without changing their established appearance. */
+@media (max-width: 820px) {
+  #crmView .crm-lead-view-label {
+    margin-left: auto;
+  }
+  #crmView .crm-lead-view-switch {
+    flex: 0 0 auto;
+    width: max-content;
+  }
+}
+
+/* HUFA compact mobile CRM view mode selector. Existing buttons and handlers
+   remain intact; only their displayed labels and mobile sizing change. */
+@media (max-width: 820px) {
+  #crmView .crm-lead-view-toolbar {
+    align-items: center;
+    gap: 6px 8px;
+  }
+  #crmView .crm-lead-view-label {
+    flex: 0 0 auto;
+    margin: 0;
+    font-size: 9px;
+    letter-spacing: .08em;
+  }
+  #crmView .crm-lead-view-switch {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    width: max-content;
+    max-width: 100%;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 9px;
+  }
+  #crmView .crm-lead-view-option {
+    display: inline-flex;
+    flex: 0 0 auto;
+    min-width: 0;
+    min-height: 36px;
+    gap: 5px;
+    padding: 0 8px;
+    border-radius: 7px;
+    font-size: 11px;
+  }
+  #crmView .crm-lead-view-icon {
+    width: 16px;
+    height: 16px;
+    flex-basis: 16px;
+  }
+  #crmView .crm-lead-view-option-label {
+    flex: 0 0 auto;
+    font-size: 0;
+    line-height: 1;
+    text-align: center;
+  }
+  #crmView .crm-lead-view-option[data-crm-lead-view="cards"] .crm-lead-view-option-label::after {
+    content: "Card";
+    font-size: 11px;
+  }
+  #crmView .crm-lead-view-option[data-crm-lead-view="compact"] .crm-lead-view-option-label::after {
+    content: "List";
+    font-size: 11px;
+  }
+  #crmView .crm-lead-view-check {
+    width: 10px;
+    height: 10px;
+    flex-basis: 10px;
+  }
+  #crmView .crm-lead-view-option.active {
+    box-shadow: 0 1px 3px rgba(9,45,105,.13);
+  }
+}
+
+/* HUFA compact mobile CRM profile actions. The lower Message and WhatsApp
+   icon row repeats the same handlers as Quick actions, so keep it hidden
+   only on mobile where those labelled actions are already available. */
+@media (max-width: 820px) {
+  #crmView .crm-profile-breadcrumb {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 7px 9px;
+    margin-bottom: 10px;
+  }
+  #crmView .crm-profile-breadcrumb > .btn {
+    min-height: 38px;
+    padding: 0 11px;
+    border-radius: 9px;
+    font-size: 12px;
+  }
+  #crmView .crm-profile-breadcrumb-label {
+    min-width: 0;
+    font-size: 9px;
+    line-height: 1.3;
+  }
+  #crmView .crm-profile-record-nav {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    width: 100%;
+  }
+  #crmView .crm-profile-record-nav .btn {
+    min-width: 0;
+    min-height: 38px;
+    padding: 0 8px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  #crmView .crm-action-needed {
+    margin-top: 8px;
+    padding: 9px 10px;
+    border-radius: 10px;
+  }
+  #crmView .crm-action-needed-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 7px;
+  }
+  #crmView .crm-action-needed-actions .crm-btn-navy {
+    flex: 1 1 136px;
+    width: auto;
+    min-width: 0;
+    min-height: 38px;
+    padding: 6px 9px;
+    border-radius: 8px;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  #crmView .crm-profile-actions {
+    gap: 7px;
+    margin-top: 8px;
+  }
+  #crmView .crm-profile-quick-actions {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+    margin: 8px 0;
+  }
+  #crmView .crm-profile-quick-actions > :nth-child(-n+3) {
+    grid-column: span 2;
+  }
+  #crmView .crm-profile-quick-actions > :nth-child(n+4) {
+    grid-column: span 3;
+  }
+  #crmView .crm-profile-quick-actions > a,
+  #crmView .crm-profile-quick-actions > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 7px;
+    border-radius: 9px;
+    font-size: 11px;
+    font-weight: 650;
+    line-height: 1.2;
+    white-space: nowrap;
+    box-shadow: none;
+  }
+  #crmView .crm-quick-action-icon {
+    display: block;
+    flex: 0 0 17px;
+    width: 17px;
+    height: 17px;
+  }
+  #crmView .crm-profile-actions .crm-primary-action-row {
+    display: none;
+  }
+  #crmView .crm-profile-actions .crm-status-switch {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 2px;
+  }
+  #crmView .crm-profile-actions .crm-status-switch .crm-status-control {
+    min-height: 39px;
+    padding: 0 8px;
+    border-radius: 9px;
+    font-size: 12px;
+  }
+  #crmView .crm-profile-actions .crm-delete-lead-btn {
+    justify-self: end;
+    width: auto;
+    min-width: 112px;
+    min-height: 36px;
+    margin: 1px 0 0 auto;
+    padding: 0 11px;
+    border: 1px solid #E7C6C2;
+    border-radius: 8px;
+    background: #FFF9F8;
+    color: #9B3C32;
+    font-size: 11px;
+    font-weight: 650;
+    box-shadow: none;
+  }
+  #crmView .crm-profile-actions .crm-delete-lead-btn:hover {
+    background: #FFF1EF;
+    color: #8A3028;
+  }
+  #crmView .crm-profile-actions button:focus-visible,
+  #crmView .crm-profile-breadcrumb button:focus-visible {
+    outline: 2px solid #F47700;
+    outline-offset: 2px;
+  }
+}
+
+/* HUFA mobile CRM Card View refinement. This block targets only pipeline
+   cards and stays inactive for Compact List, profiles, tablet, and desktop. */
+@media (max-width: 820px) {
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px 9px;
+    padding: 10px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-id {
+    align-items: center;
+    gap: 8px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-avatar {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+    font-size: 12px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-actions > .crm-btn-block.crm-btn-whatsapp:only-child {
+    grid-column: 1 / -1;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-idmeta {
+    display: grid;
+    gap: 2px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-name {
+    color: #092D69;
+    font-size: 15px;
+    font-weight: 750;
+    line-height: 1.22;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-sub,
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-contact {
+    margin: 0;
+    color: #52647B;
+    font-size: 10.5px;
+    line-height: 1.35;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm-from-messages {
+    display: inline-flex;
+    max-width: 100%;
+    margin-right: 3px;
+    vertical-align: baseline;
+    white-space: nowrap;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-contact {
+    overflow-wrap: anywhere;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-status {
+    align-self: start;
+    justify-self: end;
+    max-width: 100%;
+    margin-top: 0;
+    padding: 4px 8px;
+    font-size: 10px;
+    line-height: 1.2;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-body {
+    grid-column: 1 / -1;
+    gap: 7px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-vehicle {
+    padding: 7px 9px;
+    border: 1px solid #D9EAF8;
+    border-radius: 9px;
+    background: #F7FAFD;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-vehicle:has(.crm2-vehicle-details) .crm2-kicker,
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-vehicle:has(.crm2-vehicle-details) .crm2-vehicle-name {
+    display: none;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-vehicle-row {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 7px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-vehicle-name {
+    min-width: 0;
+    color: #092D69;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-vehicle-details {
+    flex: 1 1 100%;
+    min-width: 0;
+    color: #26364D;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-enquiry {
+    padding: 8px 9px;
+    border-radius: 9px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-enquiry-text {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 3px 0 0;
+    font-size: 11.5px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-enquiry-meta {
+    display: block;
+    margin-top: 4px;
+    color: #718096;
+    font-size: 10px;
+    line-height: 1.3;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-badges {
+    grid-column: 1 / -1;
+    gap: 5px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, 40px);
+    align-items: center;
+    justify-content: stretch;
+    gap: 6px;
+    padding-top: 7px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-actions .crm-btn-primary,
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-actions .crm-btn-block.crm-btn-whatsapp {
+    grid-column: auto;
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 9px;
+    border-radius: 9px;
+    font-size: 12px;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-actions .crm-icon-btn {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+  }
+}
+
+/* HUFA compact Sort By and View Mode controls on desktop. Keep the existing
+   mobile selector sizing and right alignment below 821px. */
+@media (min-width: 1024px) {
+  #crmView .crm-lead-view-toolbar {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+  }
+  #crmView .crm-lead-sort-control {
+    flex: 0 0 auto;
+    gap: 6px;
+    font-size: 10px;
+  }
+  #crmView .crm-lead-sort-control select {
+    min-width: 138px;
+    min-height: 34px;
+    padding: 0 29px 0 9px;
+    background-position: right 8px center;
+    font-size: 11px;
+  }
+  #crmView .crm-lead-view-label {
+    margin-left: 4px;
+    font-size: 8px;
+    letter-spacing: .08em;
+  }
+  #crmView .crm-lead-view-switch {
+    flex: 0 0 auto;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 9px;
+  }
+  #crmView .crm-lead-view-option {
+    min-width: 0;
+    min-height: 34px;
+    gap: 5px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+  #crmView .crm-lead-view-icon {
+    width: 15px;
+    height: 15px;
+    flex-basis: 15px;
+  }
+  #crmView .crm-lead-view-check {
+    width: 11px;
+    height: 11px;
+    flex-basis: 11px;
+  }
+}
+
+/* Keep the mobile View Mode group compact and right aligned. */
+@media (max-width: 820px) {
+  #crmView .crm-lead-view-label {
+    flex: 0 0 auto;
+    margin: 0 0 0 auto;
+  }
+  #crmView .crm-lead-view-switch {
+    flex: 0 0 auto;
+    width: max-content;
+    max-width: 100%;
+  }
+}
+
+/* HUFA mobile Messages workspace. Keep inbox browsing in normal vertical
+   flow, and keep the selected thread fitted to the visible keyboard viewport. */
+@media (max-width: 820px) {
+  .msg-page,
+  .msg-page #messagesContainer,
+  .msg-page .msg-workspace-grid,
+  .msg-page .msg-inbox-panel,
+  .msg-page .msg-thread-col,
+  .msg-page .msg-thread-panel,
+  .msg-page .msg-thread-active {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .msg-page {
+    overflow-x: clip;
+  }
+  .msg-workspace-toolbar {
+    margin-bottom: 9px;
+  }
+  .msg-workspace-toolbar .msg-toolbar-card {
+    padding: 10px;
+    border-radius: 12px;
+  }
+  .msg-workspace-toolbar .msg-toolbar {
+    gap: 8px;
+  }
+  .msg-workspace-toolbar .msg-search-control {
+    min-width: 0;
+  }
+  .msg-workspace-toolbar .crm-search {
+    min-height: 42px;
+    font-size: 16px;
+  }
+  .msg-workspace-toolbar .msg-filter-row {
+    gap: 5px;
+  }
+  .msg-workspace-toolbar .crm-filter-btn {
+    min-height: 40px;
+    padding: 6px 4px;
+    font-size: .72rem;
+  }
+  .msg-inbox-panel {
+    overflow: visible;
+  }
+  .msg-inbox-heading {
+    min-height: 54px;
+    padding: 10px 12px 7px;
+  }
+  .msg-inbox-panel .msg-list {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    padding: 3px 7px 8px;
+  }
+  .msg-inbox-panel .msg-row-select {
+    min-width: 0;
+    padding: 9px 40px 9px 8px;
+  }
+  .msg-inbox-panel .msg-row-top {
+    gap: 8px;
+  }
+  .msg-inbox-panel .msg-row-avatar {
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
+  }
+  .msg-inbox-panel .msg-row-buyer,
+  .msg-inbox-panel .msg-row-title,
+  .msg-inbox-panel .msg-row-meta,
+  .msg-inbox-panel .msg-row-vehicle-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .msg-inbox-panel .msg-row-title {
+    font-size: .9rem;
+  }
+  .msg-inbox-panel .msg-row-meta {
+    font-size: .66rem;
+  }
+  .msg-inbox-panel .msg-row-vehicle {
+    gap: 7px;
+    margin-top: 5px;
+  }
+  .msg-inbox-panel .msg-row-vehicle-image {
+    width: 48px;
+    height: 36px;
+    flex-basis: 48px;
+  }
+  .msg-inbox-panel .msg-row-vehicle-title {
+    font-size: .73rem;
+    line-height: 1.35;
+  }
+  .msg-inbox-panel .msg-row-preview {
+    display: -webkit-box;
+    overflow: hidden;
+    margin-top: 5px;
+    font-size: .75rem;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .msg-inbox-panel .msg-row-bottom {
+    gap: 7px;
+    margin-top: 5px;
+  }
+  .msg-inbox-panel .msg-row-time,
+  .msg-inbox-panel .msg-row-status-text {
+    font-size: .64rem;
+  }
+  .msg-inbox-panel .msg-row-menu {
+    top: 5px;
+    right: 5px;
+  }
+  .msg-mobile-chat-open .msg-workspace-grid {
+    height: calc(var(--msg-visible-viewport-height, 100dvh) - 176px);
+    min-height: 0;
+    overflow: hidden;
+  }
+  .msg-mobile-chat-open .msg-thread-col,
+  .msg-mobile-chat-open .msg-thread-panel:not(.hidden) {
+    height: 100%;
+    min-height: 0;
+  }
+  .msg-mobile-chat-open .msg-thread-active {
+    height: 100%;
+    min-height: 0;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .msg-mobile-chat-open .msg-thread-active > .msg-chat-header {
+    display: grid;
+    grid-template-columns: auto 36px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 8px;
+  }
+  .msg-mobile-chat-open .msg-thread-active .msg-back-button {
+    grid-column: 1;
+    grid-row: 1;
+    min-height: 36px;
+    padding: 6px 8px;
+  }
+  .msg-mobile-chat-open .msg-thread-active .msg-header-avatar {
+    grid-column: 2;
+    grid-row: 1;
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+  }
+  .msg-mobile-chat-open .msg-thread-active .msg-chat-header > .min-w-0 {
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .msg-mobile-chat-open .msg-thread-active .msg-chat-title {
+    overflow-wrap: anywhere;
+    font-size: .88rem;
+  }
+  .msg-mobile-chat-open .msg-thread-active .msg-chat-sub {
+    overflow-wrap: anywhere;
+    font-size: .65rem;
+  }
+  .msg-mobile-chat-open .msg-thread-active .msg-chat-header-actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    min-width: 0;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+  .msg-mobile-chat-open .msg-thread-active .msg-chat-header-actions > .btn {
+    min-height: 36px;
+    padding: 6px 8px;
+    font-size: .68rem;
+    white-space: nowrap;
+  }
+  .msg-mobile-chat-open .msg-thread-active .msg-vehicle-summary {
+    min-width: 0;
+    margin: 0 8px;
+  }
+  .msg-mobile-chat-open .msg-thread-active .msg-vehicle-summary > summary {
+    min-height: 52px;
+    gap: 7px;
+    padding: 4px 0;
+  }
+  .msg-mobile-chat-open .msg-thread-active .msg-vehicle-summary-image {
+    width: 54px;
+    height: 38px;
+    flex-basis: 54px;
+  }
+  .msg-mobile-chat-open .msg-thread-active > .message-thread-shell {
+    min-height: 0;
+    padding: 9px;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .msg-mobile-chat-open .msg-thread-active .message-bubble {
+    max-width: min(88%, 520px);
+    margin-bottom: 7px;
+    padding: 9px 10px;
+  }
+  .msg-mobile-chat-open .msg-thread-active .message-bubble-text {
+    font-size: .84rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .msg-mobile-chat-open .msg-thread-active > .message-compose-shell {
+    position: relative;
+    z-index: 2;
+    padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+  }
+  .msg-mobile-chat-open .msg-thread-active .msg-compose .message-reply-box {
+    width: 100%;
+    min-height: 46px;
+    max-height: 88px;
+    padding: 8px 10px;
+    font-size: 16px;
+    line-height: 1.4;
+    resize: none;
+  }
+  .msg-mobile-chat-open .msg-thread-active .msg-compose-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 5px;
+  }
+  .msg-mobile-chat-open .msg-thread-active .msg-compose-hint {
+    min-width: 0;
+    max-width: none;
+    overflow: hidden;
+    font-size: .63rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .msg-mobile-chat-open .msg-thread-active .msg-compose-actions > .btn {
+    flex: 0 0 auto;
+    min-width: 82px;
+    min-height: 40px;
+    padding: 7px 11px;
+    font-size: .72rem;
+  }
+}
+
+/* HUFA Messages conversation row interaction states. */
+@media (hover: hover) and (pointer: fine) {
+  .msg-inbox-panel .message-conversation-card.msg-row {
+    transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease, transform .18s ease;
+  }
+  .msg-inbox-panel .message-conversation-card.msg-row:hover {
+    transform: translateY(-2px);
+    border-color: #B8CBE0;
+    background: #FFFFFF;
+    box-shadow: 0 7px 18px rgba(9,45,105,.09);
+  }
+  .msg-inbox-panel .message-conversation-card.msg-row.message-unread-card:hover {
+    border-left-color: #E48A2F;
+  }
+}
+.msg-inbox-panel .msg-row-select:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid rgba(228,138,47,.58);
+  outline-offset: -3px;
+}
+.msg-inbox-panel .message-conversation-card.msg-row.msg-row-active {
+  border-color: #E48A2F;
+  background: #FFF8F0;
+  box-shadow: inset 3px 0 0 #E48A2F, 0 3px 10px rgba(9,45,105,.07);
+}
+.msg-inbox-panel .message-conversation-card.msg-row.msg-row-active .msg-row-select {
+  background: transparent;
+}
+@media (hover: none), (pointer: coarse) {
+  .msg-inbox-panel .message-conversation-card.msg-row:hover {
+    transform: none;
+    box-shadow: none;
+  }
+  .msg-inbox-panel .message-conversation-card.msg-row:active {
+    border-color: #E48A2F;
+    background: #FFF8F0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .msg-inbox-panel .message-conversation-card.msg-row {
+    transition: none;
+  }
+}
+
+/* HUFA CRM pipeline lead-card and compact-row interaction states only. */
+@media (hover: hover) and (pointer: fine) {
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-card,
+  #crmView #crmLeadTable[data-view-mode="compact"] .crm-compact-row {
+    transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease, transform .18s ease;
+  }
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-card:hover,
+  #crmView #crmLeadTable[data-view-mode="compact"] .crm-compact-row:hover {
+    transform: translateY(-2px);
+    border-color: #B8CBE0;
+    background-color: #FFFFFF;
+    box-shadow: 0 7px 18px rgba(9,45,105,.09);
+  }
+}
+#crmView #crmLeadTable[data-view-mode="cards"] .crm2-card:focus-visible,
+#crmView #crmLeadTable[data-view-mode="compact"] .crm-compact-row:focus-visible,
+#crmView #crmLeadTable[data-view-mode="compact"] .crm-compact-row:focus-within {
+  outline: 3px solid rgba(228,138,47,.58);
+  outline-offset: 2px;
+}
+#crmView #crmLeadTable[data-view-mode="cards"] .crm2-card:active,
+#crmView #crmLeadTable[data-view-mode="compact"] .crm-compact-row:active {
+  border-color: #E48A2F;
+  background-color: #FFF8F0;
+  box-shadow: inset 0 0 0 1px rgba(228,138,47,.28);
+}
+@media (hover: none), (pointer: coarse) {
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-card:hover,
+  #crmView #crmLeadTable[data-view-mode="compact"] .crm-compact-row:hover {
+    transform: none;
+    box-shadow: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #crmView #crmLeadTable[data-view-mode="cards"] .crm2-card,
+  #crmView #crmLeadTable[data-view-mode="compact"] .crm-compact-row {
+    transition: none;
+  }
+}
+
+/* Keep the mobile Messages send control reachable when composer hints are
+   long or the unavailable-recipient status is also present. */
+@media (max-width: 820px) {
+  .msg-mobile-chat-open .msg-thread-active .msg-compose-actions {
+    flex-wrap: wrap;
+  }
+  .msg-mobile-chat-open .msg-thread-active .msg-compose-hint {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+  .msg-mobile-chat-open .msg-thread-active .msg-compose-hint[role="status"] {
+    flex: 1 1 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .msg-mobile-chat-open .msg-thread-active .msg-compose-actions > .btn {
+    margin-left: auto;
+  }
+}
+
+/* Match the dealership overview's KPI breakpoints while its loading
+   skeleton is visible. */
+@media (max-width: 1180px) and (min-width: 721px) {
+  #dashboardView .dealer-dashboard-loading-skeleton .dealer-overview-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 360px) {
+  #dashboardView .dealer-dashboard-loading-skeleton .dealer-overview-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

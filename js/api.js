@@ -1914,8 +1914,12 @@ m.sender_id === user.id
 SAFE KEY
 ===================================== */
 
-const key =
-`${otherUser}_${m.vehicle_id || "general"}`;
+/* Canonical rows must never be merged merely because they share a
+   participant pair and vehicle. Legacy messages without an ID retain the
+   historical grouping key because no stronger identity is available. */
+const key = m.conversation_id
+  ? `conversation:${m.conversation_id}`
+  : `legacy:${otherUser}_${m.vehicle_id || "general"}`;
 
 if(!grouped[key]){
 
@@ -1937,6 +1941,8 @@ images:[]
 messages: [],
 
 latest: m,
+
+conversationId: m.conversation_id || null,
 
 unread: 0,
 
@@ -2023,6 +2029,7 @@ export async function getConversationThread({
 
 vehicleId,
 otherUserId,
+conversationId=null,
 throwOnError=false
 
 }){
@@ -2034,14 +2041,12 @@ if(!user){
 return [];
 }
 
-const { data, error } =
-await supabase
+const query = supabase
 .from("messages")
 .select("*")
-.eq("vehicle_id", vehicleId)
-.order("created_at", {
-ascending:true
-});
+.eq("vehicle_id", vehicleId);
+if(conversationId) query.eq("conversation_id", conversationId);
+const { data, error } = await query.order("created_at", { ascending:true });
 
 if(error){
 
@@ -2060,6 +2065,8 @@ return [];
 
 return (data || []).filter(m=>
 
+(!conversationId || String(m.conversation_id) === String(conversationId)) && (
+
 (
 m.sender_id === user.id &&
 m.receiver_id === otherUserId
@@ -2072,7 +2079,7 @@ m.sender_id === otherUserId &&
 m.receiver_id === user.id
 )
 
-);
+));
 
 }
 
@@ -2085,7 +2092,8 @@ export async function sendConversationMessage({
 receiverId,
 vehicleId,
 message,
-phone=""
+phone="",
+conversationId:requestedConversationId=null
 
 }){
 
@@ -2108,6 +2116,14 @@ error:"NO_RECEIVER"
 
 }
 
+if(String(user.id) === String(receiverId)) return { error:"SELF_MESSAGE_NOT_ALLOWED" };
+
+const { data:receiverProfile, error:receiverProfileError } = await supabase.from("profiles").select("id,account_type,suspended").eq("id", receiverId).maybeSingle();
+if(receiverProfileError) return { error:"RECIPIENT_LOOKUP_FAILED", diagnostic:receiverProfileError };
+if(!receiverProfile || receiverProfile.suspended === true) return { error:"RECIPIENT_UNAVAILABLE" };
+
+if(!vehicleId) return { error:"NO_VEHICLE" };
+
 if(!message?.trim()){
 
 return {
@@ -2116,9 +2132,63 @@ error:"EMPTY_MESSAGE"
 
 }
 
-/* =====================================
-INSERT MESSAGE
-===================================== */
+/* Keep buyer-initiated sends on their existing path. A seller may reply
+   only inside an existing canonical conversation, such as one opened
+   from a CRM lead; sellers cannot create arbitrary buyer conversations here. */
+const { data:vehicle, error:vehicleError } = await supabase
+  .from("vehicles").select("id,seller_id").eq("id", vehicleId).maybeSingle();
+if(vehicleError || !vehicle){
+  return { error:vehicleError ? "VEHICLE_LOOKUP_FAILED" : "SELLER_MISMATCH" };
+}
+
+let conversationId = null;
+if(requestedConversationId){
+  const { data:existingConversation, error:conversationLookupError } = await supabase
+    .from("conversations").select("id,buyer_id,seller_id,vehicle_id")
+    .eq("id", requestedConversationId).maybeSingle();
+  if(conversationLookupError) return { error:"CONVERSATION_LOOKUP_FAILED" };
+  if(!existingConversation?.id) return { error:"CONVERSATION_NOT_FOUND" };
+  if(String(existingConversation.buyer_id) === String(existingConversation.seller_id)) return { error:"SELF_CONVERSATION_NOT_ALLOWED" };
+  const isBuyer = String(existingConversation.buyer_id) === String(user.id) && String(existingConversation.seller_id) === String(receiverId);
+  const isSeller = String(existingConversation.seller_id) === String(user.id) && String(existingConversation.buyer_id) === String(receiverId);
+  if(!isBuyer && !isSeller) return { error:"CONVERSATION_PARTICIPANTS_INVALID" };
+  if(String(existingConversation.vehicle_id) !== String(vehicleId)) return { error:"CONVERSATION_PARTICIPANTS_INVALID" };
+  if(String(vehicle.seller_id) !== String(existingConversation.seller_id)) return { error:"SELLER_MISMATCH" };
+  conversationId = existingConversation.id;
+}else if(String(vehicle.seller_id) === String(user.id)){
+  return { error:"CONVERSATION_REQUIRED" };
+}else{
+  if(String(vehicle.seller_id) !== String(receiverId)) return { error:"SELLER_MISMATCH" };
+
+  const { data:existingConversation, error:conversationLookupError } = await supabase
+    .from("conversations").select("id")
+    .eq("buyer_id", user.id).eq("seller_id", receiverId).eq("vehicle_id", vehicleId)
+    .maybeSingle();
+  if(conversationLookupError) return { error:"CONVERSATION_LOOKUP_FAILED" };
+  conversationId = existingConversation?.id || null;
+
+  if(!conversationId){
+    const { data:createdConversation, error:createError } = await supabase
+      .from("conversations")
+      .insert({ buyer_id:user.id, seller_id:receiverId, vehicle_id:vehicleId })
+      .select("id").single();
+    if(createError){
+      if(String(createError.code || "") === "23505"){
+        const { data:recovered, error:recoveryError } = await supabase
+          .from("conversations").select("id")
+          .eq("buyer_id", user.id).eq("seller_id", receiverId).eq("vehicle_id", vehicleId)
+          .maybeSingle();
+        if(recoveryError || !recovered?.id) return { error:"CONVERSATION_CREATE_FAILED" };
+        conversationId = recovered.id;
+      }else{
+        console.error("Conversation creation failed:", createError);
+        return { error:"CONVERSATION_CREATE_FAILED" };
+      }
+    }else conversationId = createdConversation?.id || null;
+  }
+}
+
+if(!conversationId) return { error:"CONVERSATION_CREATE_FAILED" };
 
 const {
 data,
@@ -2126,6 +2196,8 @@ error
 } = await supabase
 .from("messages")
 .insert({
+
+conversation_id:conversationId,
 
 sender_id:user.id,
 
@@ -2150,9 +2222,7 @@ console.error(
 error
 );
 
-return {
-error:error.message
-};
+return { error:"MESSAGE_INSERT_FAILED", diagnostic:{ code:error.code || null, details:error.details || null, hint:error.hint || null, message:error.message || null } };
 
 }
 
@@ -2160,7 +2230,7 @@ error:error.message
 NOTIFY RECEIVER
 ===================================== */
 
-await supabase
+const { error:notificationError } = await supabase
 .from("notifications")
 .insert({
 
@@ -2176,28 +2246,28 @@ message?.slice(0,80) ||
 
 return {
 success:true,
-message:data
+message:data,
+conversationId,
+notificationError:notificationError ? "NOTIFICATION_FAILED" : null
 };
 
 }
 /* =========================================
-RESOLVE LEAD CONVERSATION (CRM MESSAGE LEAD)
+RESOLVE CRM LEAD CONVERSATION
 
 Resolves an enquiries row to the canonical
-buyer + seller + vehicle conversation using
-the SAME data model the enquiry flow in
-vehicle.js uses (conversations row + messages
-row). Idempotent:
+buyer + seller + vehicle conversation. The
+original enquiry text is returned only for
+display as clearly labelled context, never
+inserted as a message:
 
 - If a messages row already exists for the
   buyer/dealer/vehicle pair, nothing is
   created (resolved only).
 - If the enquiry exists but the conversation
-  or its initial message does not, the
-  legitimate conversation is established from
-  the real enquiry data (enquiry text becomes
-  the initial buyer message — sent by the
-  buyer, exactly as the enquiry flow does).
+  does not, the canonical participant row is
+  created; the authenticated seller can then
+  send a real first message from that thread.
 - If the enquiry itself cannot be found, an
   error is returned so the dealer sees a
   clear message instead of an empty inbox.
@@ -2246,6 +2316,13 @@ return { error:"LEAD_NOT_FOUND" };
 const buyerId = lead.user_id;
 const dealerId = lead.seller_id;
 const vehicleId = lead.vehicle_id;
+
+if(String(buyerId) === String(user.id) || String(buyerId) === String(dealerId)) return { error:"SELF_MESSAGE_NOT_ALLOWED" };
+
+const { data:buyerProfile, error:buyerProfileError } = await supabase
+.from("profiles").select("id,account_type,suspended").eq("id", buyerId).maybeSingle();
+if(buyerProfileError){ console.error("CRM buyer profile lookup failed:", buyerProfileError); return { error:"BUYER_LOOKUP_FAILED" }; }
+if(!buyerProfile || buyerProfile.account_type === "dealer" || buyerProfile.suspended === true) return { error:"BUYER_UNAVAILABLE" };
 
 if(String(dealerId) !== String(user.id)){
 return { error:"LEAD_NOT_OWNED" };
@@ -2306,6 +2383,14 @@ return { error:"MESSAGE_LOOKUP_FAILED" };
 const existingMessage = buyerToSellerResult.data || sellerToBuyerResult.data;
 
 if(existingMessage){
+  if(!existingMessage.conversation_id) return { error:"CONVERSATION_NOT_FOUND" };
+  const { data:messageConversation, error:messageConversationError } = await supabase
+    .from("conversations").select("id,buyer_id,seller_id,vehicle_id")
+    .eq("id", existingMessage.conversation_id).maybeSingle();
+  if(messageConversationError){ console.error("Message conversation validation failed:", messageConversationError); return { error:"CONVERSATION_LOOKUP_FAILED" }; }
+  if(!messageConversation) return { error:"CONVERSATION_NOT_FOUND" };
+  if(String(messageConversation.buyer_id) === String(messageConversation.seller_id)) return { error:"SELF_CONVERSATION_NOT_ALLOWED" };
+  if(String(messageConversation.buyer_id)!==String(buyerId)||String(messageConversation.seller_id)!==String(dealerId)||String(messageConversation.vehicle_id)!==String(vehicleId)) return { error:"CONVERSATION_PARTICIPANTS_INVALID" };
 return {
 success:true,
 created:false,
@@ -2313,7 +2398,9 @@ conversationId:
 existingMessage.conversation_id || null,
 vehicle_id:vehicleId,
 user_id:buyerId,
-seller_id:dealerId
+seller_id:dealerId,
+lead_message:lead.message || "",
+phone:lead.phone || ""
 };
 }
 
@@ -2323,11 +2410,12 @@ CREATE / GET CONVERSATION
 ===================================== */
 
 let conversationId = null;
+let created = false;
 
 const { data:existingConversation, error:existingConversationError } =
 await supabase
 .from("conversations")
-.select("id")
+.select("id,buyer_id,seller_id,vehicle_id")
 .eq("buyer_id", buyerId)
 .eq("seller_id", dealerId)
 .eq("vehicle_id", vehicleId)
@@ -2339,6 +2427,9 @@ return { error:"CONVERSATION_LOOKUP_FAILED" };
 }
 
 if(existingConversation){
+
+if(String(existingConversation.buyer_id) === String(existingConversation.seller_id)) return { error:"SELF_CONVERSATION_NOT_ALLOWED" };
+if(String(existingConversation.buyer_id)!==String(buyerId)||String(existingConversation.seller_id)!==String(dealerId)||String(existingConversation.vehicle_id)!==String(vehicleId)) return { error:"CONVERSATION_PARTICIPANTS_INVALID" };
 
 conversationId = existingConversation.id;
 
@@ -2388,11 +2479,12 @@ return { error:"CONVERSATION_CREATE_FAILED" };
 
 if(newConversation?.id){
 conversationId = newConversation.id;
+created = true;
 }
 
 }
 
-/* Recheck exact participants before seeding, including after conflict recovery. */
+/* Recheck exact participants after creation or conflict recovery. */
 const [latestBuyerToSeller, latestSellerToBuyer] = await Promise.all([
   supabase
     .from("messages")
@@ -2426,48 +2518,25 @@ created:false,
 conversationId:latestMatchingMessage.conversation_id || conversationId,
 vehicle_id:vehicleId,
 user_id:buyerId,
-seller_id:dealerId
+seller_id:dealerId,
+lead_message:lead.message || "",
+phone:lead.phone || ""
 };
 }
 
-/* =====================================
-SEED INITIAL MESSAGE FROM THE ENQUIRY
-The enquiry text becomes the initial
-buyer message — inserted BY the buyer,
-exactly as the enquiry flow in
-vehicle.js does.
-===================================== */
-
-const { error:messageError } =
-await supabase
-.from("messages")
-.insert({
-conversation_id:conversationId,
-sender_id:buyerId,
-receiver_id:dealerId,
-vehicle_id:vehicleId,
-message:lead.message || "Vehicle enquiry",
-phone:lead.phone || ""
-});
-
-if(messageError){
-
-console.error(
-"Initial message insert failed:",
-messageError
-);
-
-return { error:"MESSAGE_CREATE_FAILED" };
-
-}
+/* The original enquiry is returned as separate
+   context. Only a participant-authored message
+   is inserted by the Messages composer. */
 
 return {
 success:true,
-created:true,
+created,
 conversationId,
 vehicle_id:vehicleId,
 user_id:buyerId,
-seller_id:dealerId
+seller_id:dealerId,
+lead_message:lead.message || "",
+phone:lead.phone || ""
 };
 
 }

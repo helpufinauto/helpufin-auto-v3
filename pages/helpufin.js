@@ -773,7 +773,7 @@ if(Object.keys(answers).length){
         if (preferredAnswer === "offroad") {
             let s = 30;
             if (bodyType === "suv" || bodyType === "bakkie" || bodyType === "4x4") s += 30;
-            if (driveType === "4wd" || driveType === "awd" || driveType === "4x4") s += 30;
+            if (driveType === "4wd" || driveType === "4x4") s += 30;
             if (fuelType === "diesel") s += 10;
             return Math.min(100, s);
         }
@@ -814,7 +814,7 @@ if(Object.keys(answers).length){
         if (preferredReason === "adventure") {
             let s = 40;
             if (bodyType === "suv" || bodyType === "bakkie" || bodyType === "4x4") s += 30;
-            if (vehicle.drive_type === "4wd" || vehicle.drive_type === "awd") s += 20;
+            if (vehicle.drive_type === "4wd" || vehicle.drive_type === "4x4") s += 20;
             if (fuelType === "diesel") s += 10;
             return Math.min(100, s);
         }

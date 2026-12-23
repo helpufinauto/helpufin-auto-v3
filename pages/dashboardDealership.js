@@ -242,10 +242,7 @@ content: `
 ${renderDashboardPageHeading("dealershippage")}
 
 <div id="ddeBox">
-
-<div class="card p-8 mb-8 border border-slate-200 rounded-2xl shadow-sm bg-white">
-<p class="mt-2 text-sm text-slate-500">Loading your dealership profile...</p>
-</div>
+${renderDealershipDetailsSkeleton()}
 
 </div>
 
@@ -253,6 +250,46 @@ ${renderDashboardPageHeading("dealershippage")}
 `
 });
 
+}
+
+function renderDealershipDetailsSkeleton(){
+  const field = (width = "w-1/3") => `
+    <div class="space-y-2">
+      <div class="skeleton-shimmer h-3 ${width} rounded"></div>
+      <div class="skeleton-shimmer h-12 w-full rounded-xl"></div>
+    </div>`;
+
+  const section = (eyebrowWidth, titleWidth, descriptionWidth, content) => `
+    <section class="card p-8 mb-8 border border-slate-200 rounded-2xl shadow-sm bg-white">
+      <div class="skeleton-shimmer h-3 ${eyebrowWidth} rounded mb-3"></div>
+      <div class="skeleton-shimmer h-6 ${titleWidth} rounded-md mb-2"></div>
+      <div class="skeleton-shimmer h-3.5 ${descriptionWidth} max-w-full rounded mb-6"></div>
+      ${content}
+    </section>`;
+
+  return `<div class="dde-loading-skeleton" role="status" aria-label="Loading dealership profile">
+    ${section("w-36", "w-56", "w-3/4", `
+      <div class="space-y-5">
+        ${field("w-28")}
+        <div class="dde-logo-row">
+          ${field("w-24")}
+          <div class="skeleton-shimmer dde-logo-preview"></div>
+        </div>
+        <div class="skeleton-shimmer h-4 w-48 rounded"></div>
+      </div>`)}
+    ${section("w-40", "w-52", "w-2/3", `
+      <div class="dde-contact-grid">
+        ${field("w-16")}${field("w-20")}${field("w-24")}${field("w-16")}
+      </div>`)}
+    ${section("w-20", "w-44", "w-1/2", `
+      <div class="dde-social-grid">
+        ${field("w-24")}${field("w-20")}${field("w-24")}
+      </div>`)}
+    <div class="flex flex-wrap justify-end gap-3">
+      <div class="skeleton-shimmer h-11 w-32 rounded-xl"></div>
+      <div class="skeleton-shimmer h-11 w-36 rounded-xl"></div>
+    </div>
+  </div>`;
 }
 
 /* ========================== */

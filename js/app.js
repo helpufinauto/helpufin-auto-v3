@@ -5,6 +5,7 @@ MAIN APPLICATION ENTRY POINT
 */
 
 import { route, stripBase } from "./basePath.js";
+import { getAuthReturn } from "./authReturn.js";
 import { router, navigate } from "./router.js";
 import { Navbar, refreshNavAuth } from "../components/navbar.js";
 import { Footer } from "../components/footer.js";
@@ -121,7 +122,7 @@ if(hash.includes("access_token")){
       logicalPath === "/login" ||
       (type === "signup" && logicalPath === "/")
     ){
-      navigate("/dashboard");
+      navigate(getAuthReturn() || "/dashboard");
     }
 
 window.location.hash = "";
@@ -193,50 +194,40 @@ HANDLE BACK BUTTON
 =========================================================
 */
 
-window.addEventListener(
-"popstate",
-(event)=>{
+let pendingPopState = null;
+let popstateDrainRunning = false;
 
-requestAnimationFrame(
-async ()=>{
-
-if(renderInProgress){
-return;
+async function drainPopStateNavigation(){
+if(popstateDrainRunning) return;
+popstateDrainRunning = true;
+try{
+while(pendingPopState){
+const state = pendingPopState.state;
+pendingPopState = null;
+while(renderInProgress){
+await new Promise(resolve => setTimeout(resolve, 0));
 }
-
 await renderApp();
-
-const state =
-event.state || history.state;
-
-if(
-state &&
-typeof state.scroll === "number"
-){
-
-window.scrollTo(
-0,
-state.scroll
-);
-
+if(!pendingPopState){
+if(state && typeof state.scroll === "number"){
+window.scrollTo(0, state.scroll);
 }else{
+window.scrollTo(0, 0);
+}
+}
+}
+}finally{
+popstateDrainRunning = false;
+if(pendingPopState) drainPopStateNavigation();
+}
+}
 
-requestAnimationFrame(()=>{
-
-window.scrollTo(
-0,
-0
-);
-
+window.addEventListener("popstate", event=>{
+/* Keep the latest native Back/Forward destination if multiple browser
+   events arrive while a route render is still finishing. */
+pendingPopState = { state: event.state || history.state };
+requestAnimationFrame(()=>{ drainPopStateNavigation(); });
 });
-
-}
-
-}
-);
-
-}
-);
 
 /* =========================================
 AUTH STATE IS NOW FULLY MANAGED

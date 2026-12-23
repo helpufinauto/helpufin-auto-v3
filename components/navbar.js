@@ -130,8 +130,8 @@ class="h-11 sm:h-12 lg:h-[52px] w-auto object-contain shrink-0 select-none will-
 <a href="/browse" data-link class="nav-link-animated flex items-center gap-1 text-[#0A192F] text-[12px] font-medium uppercase tracking-[0.05em] hover:text-accent transition-colors duration-200">
 
 Browse
-<span class="material-symbols-outlined dropdown-arrow text-lg">expand_more</span>
-
+<svg class="dropdown-arrow ml-0.5 h-4 w-4 text-[#64748B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+</a>
 
 <div class="dropdown">
 
@@ -162,7 +162,7 @@ Featured
 class="nav-link-animated flex items-center gap-1 text-[#0A192F] text-[12px] font-medium uppercase tracking-[0.05em] hover:text-accent transition-colors">
 
 Sell
-<span class="material-symbols-outlined dropdown-arrow text-lg">expand_more</span>
+<svg class="dropdown-arrow ml-0.5 h-4 w-4 text-[#64748B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
 
 </a>
 
@@ -227,7 +227,7 @@ Helpufin
 class="nav-link-animated flex items-center gap-1 text-[#0A192F] text-[12px] font-medium uppercase tracking-[0.05em] hover:text-accent transition-colors">
 
 Connect
-<span class="material-symbols-outlined dropdown-arrow text-lg">expand_more</span>
+<svg class="dropdown-arrow ml-0.5 h-4 w-4 text-[#64748B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
 
 </a>
 
@@ -405,9 +405,7 @@ aria-expanded="false">
 <span class="material-symbols-outlined">directions_car</span>
 Browse
 
-<span class="material-symbols-outlined mobile-chevron">
-expand_more
-</span>
+<svg class="mobile-chevron h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
 
 </button>
 
@@ -445,9 +443,7 @@ aria-expanded="false">
 <span class="material-symbols-outlined">sell</span>
 Sell
 
-<span class="material-symbols-outlined mobile-chevron">
-expand_more
-</span>
+<svg class="mobile-chevron h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
 
 </button>
 
@@ -497,9 +493,7 @@ aria-expanded="false">
 <span class="material-symbols-outlined">forum</span>
 Connect
 
-<span class="material-symbols-outlined mobile-chevron">
-expand_more
-</span>
+<svg class="mobile-chevron h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
 
 </button>
 
@@ -889,6 +883,8 @@ initDashboardBadge()
 console.warn(
 "Navbar auth refresh failed"
 );
+
+}).finally(()=>{
 
 });
 
@@ -1289,14 +1285,40 @@ return;
 
 }
 
-if(profile?.account_type === "dealer"){
+/* An explicit Dashboard action always requests Overview. Persist that
+   request using the same account-scoped keys dashboard boot reads, so a
+   previously selected sub-view or pending CRM deep-link cannot win. */
+{
+const accountType = profile?.account_type === "dealer" ? "dealer" : "private";
+window.__DASHBOARD_ACCOUNT_TYPE__ = accountType;
+try{
+sessionStorage.setItem("dashboardView", "overview");
+sessionStorage.setItem(`dashboardView:${accountType}`, "overview");
+sessionStorage.setItem("dashboardViewAccountType", accountType);
+sessionStorage.removeItem("hufaOpenCrmLeadId");
+}catch(err){}
+}
 
-navigate("/dashboard/dealer");
+const dashboardPath = profile?.account_type === "dealer"
+? "/dashboard/dealer"
+: "/dashboard/private";
+const currentPath = stripBase(window.location.pathname).replace(/\/$/, "") || "/";
 
+/* A dashboard sub-view shares its route with Overview. In that case the
+   router correctly treats navigation to the same path as a no-op, so use
+   the existing dashboard view switcher to display Overview in place. */
+if(
+currentPath === dashboardPath &&
+document.getElementById("dashboardView") &&
+typeof window.loadView === "function"
+){
+if(typeof window.navigateDashboardView === "function"){
+await window.navigateDashboardView("overview");
 }else{
-
-navigate("/dashboard/private");
-
+await window.loadView("overview");
+}
+}else{
+navigate(dashboardPath);
 }
 
 }
@@ -1726,6 +1748,10 @@ logoutBtn.style.visibility =
   e.preventDefault();
 
   await goDashboard();
+
+  if(typeof window.__closeMobileMenu === "function"){
+  window.__closeMobileMenu();
+  }
 
   };
 

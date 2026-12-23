@@ -1,6 +1,7 @@
 import { supabase, describeAuthError } from "../js/api.js";
 import { navigate } from "../js/router.js";
 import { appUrl } from "../js/basePath.js";
+import { getAuthReturn } from "../js/authReturn.js";
 import { toast } from "../js/ui.js";
 import {
   PHASE2_SOCIAL_PLATFORMS,
@@ -3104,7 +3105,7 @@ options:{
    Same existing appUrl() mechanism as forgot-password
    (appUrl("/reset-password")). No hardcoded origin, no hardcoded
    deployment prefix. All signup metadata below unchanged. */
-emailRedirectTo: appUrl("/dashboard"),
+emailRedirectTo: appUrl(getAuthReturn() || "/dashboard"),
 
 data:{
 

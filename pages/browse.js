@@ -39,9 +39,12 @@ import {
 } from "../js/catalog.js";
 import { parseIntent, rankVehicles, getUserProfile } from "../js/aiEngine.js";
 import { getPopularityMap } from "../js/aiEngine.js";
-import { parseSearchIntent, getSmartSuggestions, aroundBand } from "../js/searchIntent.js";
+import { parseSearchIntent, aroundBand } from "../js/searchIntent.js";
 import { MAKES, MODELS } from "../js/searchData.js";
 import { savePageState, loadPageState } from "../js/stateManager.js";
+import { parseVehicleFeatures } from "../js/vehiclePayloadValues.js";
+import { DRIVE_TYPE_VALUES, applyDriveTypeFilter, resolveDriveSearchFilter, getDriveTypeSuggestions, buildDriveSearchFilters } from "../js/driveType.js";
+import { getSearchSuggestions } from "../js/searchSuggestions.js";
 import {
   SORT_OPTIONS,
   SORT_REGISTRY,
@@ -279,9 +282,14 @@ export function buildVehicleQuery(query, filters){
 /* TEXT SEARCH (SMART + NON-CONFLICTING) */
 /* ========================== */
 
-if(filters.q && filters.q.length >= 2){
+const parsedQueryIntent = filters.q ? parseSearchIntent(filters.q) : null;
+const driveSearchIntent = parsedQueryIntent?.drive || "";
+const selectedDrive = resolveDriveSearchFilter(filters) || driveSearchIntent;
+const textQuery = driveSearchIntent ? (parsedQueryIntent.cleanedQuery || "").trim() : (filters.q || "").trim();
 
-  const q = filters.q.trim();
+if(textQuery && textQuery.length >= 2){
+
+  const q = textQuery;
 
   // ðŸ”¥ Only apply OR search if no exact make/model selected
   if(!filters.make && !filters.model){
@@ -294,6 +302,7 @@ if(filters.q && filters.q.length >= 2){
         `description.ilike.%${q}%`,
         `body_type.ilike.%${q}%`,
         `fuel_type.ilike.%${q}%`
+        ,`transmission.ilike.%${q}%`
       ].join(",")
     );
 
@@ -406,12 +415,12 @@ if(filters.fuel){
 }
 
 if(filters.trans){
-  query = query.ilike("transmission", `%${filters.trans}%`);
+  query = /^(automatic|manual)$/i.test(String(filters.trans).trim())
+    ? query.ilike("transmission", `${String(filters.trans).trim()}%`)
+    : query.ilike("transmission", `%${filters.trans}%`);
 }
 
-if(filters.drive){
-  query = query.ilike("drive_type", `%${filters.drive}%`);
-}
+query = applyDriveTypeFilter(query, selectedDrive);
 
 if(filters.motorcycleType){
   query = query.ilike(
@@ -1404,6 +1413,7 @@ async function refreshBrowseInBackground(signature, page){
    second suggestion engine - the rows rendered by
    renderDropdown() are reused directly. */
 let activeBrowseIndex = -1;
+let browseSuggestionRequestId = 0;
 function getBrowseRows(){
   return Array.from(
     document.querySelectorAll("#searchDropdown [data-suggestion]")
@@ -3232,6 +3242,14 @@ w-full
   <option>FWD</option>
   <option>RWD</option>
   <option>AWD</option>
+  <option>4WD</option>
+  <option>4x4</option>
+  <option>2WD</option>
+  <option>4x2</option>
+  <option>6x2</option>
+  <option>6x4</option>
+  <option>6x6</option>
+  <option>8x4</option>
 </select>
 
 <select
@@ -5659,6 +5677,11 @@ if(filters.province && filters.city){
 
 window.addEventListener("popstate", async ()=>{
 
+  /* The shared SPA router also receives every popstate and swaps #app.
+     This browse-only filter restore must ignore history changes made on
+     other routes, and it can run before the Browse DOM is mounted. */
+  if(window.location.pathname !== route("/browse") || !document.getElementById("results")) return;
+
   await applyURLParams();
 
   if(filters.make){
@@ -5751,7 +5774,8 @@ fillColours(),
 
 fillFeatures(),
 
-fillProvinces()
+fillProvinces(),
+fillCommercialCategoryOptions()
 
 ]);
 
@@ -6409,11 +6433,23 @@ async function handleAutocomplete(e){
 
   if(searchInput){
 
+   searchInput.addEventListener("focus", ()=>{
+    if(searchInput.value.trim()) return;
+    const requestId = ++browseSuggestionRequestId;
+    getSuggestions("").then(suggestions=>{
+      if(requestId === browseSuggestionRequestId && !searchInput.value.trim()) renderDropdown(suggestions);
+    }).catch(error=>console.warn("Browse search suggestions unavailable:", error));
+  });
+
    searchInput.addEventListener("input", ()=>{
 
   const value = searchInput.value.trim();
+  const requestId = ++browseSuggestionRequestId;
 
   updateGhost();
+
+  const driveSuggestions = getDriveTypeSuggestions(value);
+  if(driveSuggestions.length) renderDropdown(driveSuggestions);
 
   if(!value){
     document.getElementById("searchDropdown")
@@ -6430,8 +6466,10 @@ async function handleAutocomplete(e){
   window.__searchTimer = setTimeout(()=>{
 
     getSuggestions(value).then(suggestions=>{
-      renderDropdown(suggestions);
-    });
+      if(requestId === browseSuggestionRequestId && searchInput.value.trim() === value){
+        renderDropdown(suggestions);
+      }
+    }).catch(error=>console.warn("Browse search suggestions unavailable:", error));
 
   }, 120); // smooth + fast
 
@@ -8272,7 +8310,12 @@ async function updateBrowseCategoricalOptions(inventory, filterState){
   ensureBrowseCheckboxOptions("doors", doorCandidates);
   const candidateOverrides = {
     condition: ["new", "pre-owned"], seller: ["private", "dealer"],
-    seats: seatCandidates, doors: doorCandidates
+    seats: seatCandidates, doors: doorCandidates,
+    drive: [
+      ...DRIVE_TYPE_VALUES,
+      ...new Set(inventory.map(v=>String(v.drive_type ?? "").trim()).filter(Boolean)),
+      ...(Array.isArray(filterState.drive) ? [filterState.drive.join(",")] : [filterState.drive]).filter(Boolean)
+    ]
   };
   const countsByType = {};
   for(const type of Object.keys(definitions)){
@@ -8292,7 +8335,9 @@ async function updateBrowseCategoricalOptions(inventory, filterState){
     const select = document.getElementById(id);
     if(!select) continue;
     const counts = countsByType[type] || {};
-    const current = String(filterState[type] || "");
+  const current = type === "drive" && Array.isArray(filterState[type])
+    ? filterState[type].join(",")
+    : String(filterState[type] || "");
     const labels = new Map(Array.from(select.options).filter(o=>o.value).map(o=>[o.value, o.dataset.label || o.textContent.replace(/\s*\(\d+\)\s*$/, "")]));
     const candidates = Object.keys(counts).filter(value=>counts[value] > 0 || value === current);
     if(current && !candidates.includes(current)) candidates.push(current);
@@ -8818,6 +8863,23 @@ async function fillVehicleTypes(){
   vehicleType.value =
   filters.vehicleType || "";
 
+}
+
+async function fillCommercialCategoryOptions(){
+  const select = document.getElementById("commercialCategory");
+  if(!select) return;
+  const selected = String(filters.commercialCategory || "");
+  let categories = [];
+  try{ categories = await getCommercialCategories(); }catch(error){ categories = []; }
+  const values = [...new Set([...(categories || []), "Pickup", selected].filter(Boolean))];
+  select.innerHTML = '<option value="">All Categories</option>';
+  for(const value of values){
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = value;
+    select.appendChild(option);
+  }
+  select.value = selected;
 }
 
 async function fillColours(){
@@ -10034,8 +10096,7 @@ async function updateFilterCounts(){
   if(refreshGeneration !== browseFacetRefreshGeneration) return;
   const featureCounts = {};
   (featureRows || []).forEach(row=>{
-    if(!Array.isArray(row.features)) return;
-    row.features.forEach(value=>{
+    parseVehicleFeatures(row.features).forEach(value=>{
       if(!value) return;
       featureCounts[value] = (featureCounts[value] || 0) + 1;
     });
@@ -10841,140 +10902,13 @@ function updateGhost(){
 
 async function getSuggestions(input){
 
-  if(!input) return [];
-
-  const q = input.toLowerCase().trim();
-
-  /* ==========================
-  ðŸ”¥ CACHE FIRST (INSTANT UX)
-  ========================== */
-
-  if(suggestionCache[q]){
-    return suggestionCache[q];
-  }
-
-  /* ==========================
-  ðŸ”¥ CATALOG-BACKED SUGGESTIONS
-  Uses the authoritative catalog (js/catalog.js)
-  so makes like BYD are recognised.
-  ========================== */
-
-  const results = [];
-  const seen = new Set();
-
-  /* ==========================
-  ðŸ”¥ SMART INTENT SUGGESTIONS (ADDITIVE)
-  Local, instant suggestions from the shared intent layer.
-  Prepended ahead of the catalog suggestions below - none of
-  the existing catalog logic or results are removed.
-  ========================== */
-
-  try{
-    const smartMakes = await memoGetMakes();
-    getSmartSuggestions(input, { makes: smartMakes }).forEach(s => {
-      results.push(s);
-      seen.add("smart:" + String(s.label).toLowerCase());
-    });
-  }catch(e){ /* smart suggestions are best-effort only */ }
-
-  try{
-
-    /* ==========================
-    MAKES (prefix first, then contains)
-    ========================== */
-
-    const makes = await memoGetMakes();
-
-    makes.forEach(m => {
-      const ml = m.toLowerCase();
-      if(ml.startsWith(q) && !seen.has("make:" + m)){
-        seen.add("make:" + m);
-        results.push({ type: "make", value: m, label: m });
-      }
-    });
-
-    makes.forEach(m => {
-      const ml = m.toLowerCase();
-      if(ml.includes(q) && !ml.startsWith(q) && !seen.has("make:" + m)){
-        seen.add("make:" + m);
-        results.push({ type: "make", value: m, label: m });
-      }
-    });
-
-    /* ==========================
-    MODELS (for matching makes)
-    ========================== */
-
-    for(const make of makes){
-      const ml = make.toLowerCase();
-      if(!ml.includes(q) && !q.includes(ml)) continue;
-
-      const models = await memoGetModels(make);
-      for(const model of models){
-        const mdl = model.toLowerCase();
-        if(mdl.startsWith(q) && !seen.has("model:" + model)){
-          seen.add("model:" + model);
-          results.push({ type: "model", value: model, label: model, make });
-        }
-      }
-    }
-
-    for(const make of makes){
-      const ml = make.toLowerCase();
-      if(!ml.includes(q) && !q.includes(ml)) continue;
-
-      const models = await memoGetModels(make);
-      for(const model of models){
-        const mdl = model.toLowerCase();
-        if(mdl.includes(q) && !mdl.startsWith(q) && !seen.has("model:" + model)){
-          seen.add("model:" + model);
-          results.push({ type: "model", value: model, label: model, make });
-        }
-      }
-    }
-
-    /* ==========================
-    VARIANTS (for matching make+model)
-    ========================== */
-
-    for(const make of makes){
-      const ml = make.toLowerCase();
-      if(!ml.includes(q) && !q.includes(ml)) continue;
-
-      const models = await memoGetModels(make);
-      for(const model of models){
-        const mdl = model.toLowerCase();
-        if(!mdl.includes(q) && !q.includes(mdl)) continue;
-
-        const variants = await memoGetVariants(make, model);
-        for(const variant of variants){
-          const vl = variant.toLowerCase();
-          if(vl.includes(q) && !seen.has("variant:" + variant)){
-            seen.add("variant:" + variant);
-            results.push({ type: "variant", value: variant, label: variant, make, model });
-          }
-        }
-      }
-    }
-
-  }catch(e){
-    console.warn("Catalog suggestions failed:", e);
-  }
-
-  /* ==========================
-  ðŸ”¥ CACHE RESULT
-  ========================== */
-
-  /* Dedupe smart phrases against identical catalog labels,
-     preserving order (smart first, then catalog values). */
-  const finalResults = results.filter((r, idx, arr) =>
-    r.type === "smart" ||
-    !arr.some(x => x.type === "smart" &&
-      String(x.label).toLowerCase() === String(r.label).toLowerCase())
-  );
-
-  suggestionCache[q] = finalResults.slice(0, 30);
-
+  const q = String(input ?? "").toLowerCase().trim();
+  if(Object.prototype.hasOwnProperty.call(suggestionCache, q)) return suggestionCache[q];
+  suggestionCache[q] = await getSearchSuggestions(input, {
+    getMakes: memoGetMakes,
+    getModels: memoGetModels,
+    getVariants: memoGetVariants
+  });
   return suggestionCache[q];
 }
 
@@ -10996,12 +10930,25 @@ function renderDropdown(list){
       : v.type === "model" ? "Model"
       : v.type === "variant" ? "Variant"
       : v.type === "smart" ? "Smart Search"
+      : v.type === "drive" ? "Drive"
+      : v.type === "body" ? "Body Type"
+      : v.type === "fuel" ? "Fuel"
+      : v.type === "trans" ? "Transmission"
+      : v.type === "condition" ? "Condition"
+      : v.type === "seller" ? "Seller"
+      : v.type === "colour" ? "Colour"
+      : v.type === "province" ? "Province"
+      : v.type === "cabConfiguration" ? "Cab Configuration"
+      : v.type === "vehicleType" ? "Vehicle Type"
+      : v.type === "year" ? "Year"
+      : v.type === "seats" ? "Seats"
       : "Suggestion";
 
     const valueEsc = String(v.value).replace(/'/g, "\\'");
     const labelEsc = String(v.label).replace(/'/g, "\\'");
     const makeEsc = String(v.make || "").replace(/'/g, "\\'");
     const modelEsc = String(v.model || "").replace(/'/g, "\\'");
+    const sublabel = v.type === "smart" && v.sublabel ? ` · ${v.sublabel}` : "";
 
     return `
       <div data-suggestion="${v.type}"
@@ -11014,7 +10961,7 @@ function renderDropdown(list){
 
         <div class="flex-1 min-w-0">
           <div class="font-medium">${v.label}</div>
-          <div class="text-[11px] text-slate-400 font-normal">${cat}</div>
+          <div class="text-[11px] text-slate-400 font-normal">${cat}${sublabel}</div>
         </div>
 
       </div>
@@ -11049,7 +10996,13 @@ window.selectBrowseSuggestion = function(type, value, label, make, model){
   const input = document.getElementById("q");
   if(!input) return;
 
-  if(type === "make"){
+  if(type === "drive"){
+    const driveIntent = buildDriveSearchFilters(input.value);
+    filters.drive = value;
+    filters.q = driveIntent?.q || "";
+    input.value = filters.q;
+
+  } else if(type === "make"){
 
     /* Set the Make filter */
     filters.make = value;

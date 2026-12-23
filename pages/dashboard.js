@@ -1,4 +1,4 @@
-import { asset, stripBase } from "../js/basePath.js";
+import { asset, route, stripBase } from "../js/basePath.js";
 
 const PLACEHOLDER = asset("/placeholder.png");
 
@@ -10,6 +10,9 @@ import {
   getUserSubscription,
   getAuthUser,
   getInboxConversations,
+  getConversationThread,
+  getMessageAttachments,
+  sendConversationMessage,
   resolveLeadConversation,
   getTradeInNegotiationThread,
   sendTradeInNegotiationMessage,
@@ -185,87 +188,90 @@ render functions with real content or the
 existing empty/error states.
 ========================================= */
 
-function renderDashboardKpiSkeletons(count = 3){
-
-const skeletonCard = () => `
-
-<div class="dashboard-kpi-card glass-card">
-
-  <div class="skeleton-shimmer h-3 w-24 rounded mb-3"></div>
-
-  <div class="skeleton-shimmer h-9 w-20 rounded-md"></div>
-
-  <div class="skeleton-shimmer h-3 w-32 rounded mt-3"></div>
-
-</div>
-
-`;
-
-return Array(count).fill(0).map(()=>skeletonCard()).join("");
-
+/* Initial dashboard boot uses an account-neutral frame until the
+   existing profile lookup identifies which overview is appropriate. */
+function renderDashboardAccountLoadingFrame(){
+return `
+  <div class="dashboard-account-loading-frame" role="status" aria-label="Preparing your dashboard">
+    <header class="dashboard-neutral-loading-header"><span class="skeleton-shimmer h-3 w-32 rounded"></span><span class="skeleton-shimmer h-8 w-64 max-w-full rounded-md"></span><span class="skeleton-shimmer h-3.5 w-80 max-w-full rounded"></span><span class="skeleton-shimmer h-11 w-36 rounded-xl"></span></header>
+    <section class="dashboard-neutral-loading-kpis" aria-hidden="true">${Array.from({length:5},()=>`<div class="skeleton-shimmer h-28 rounded-2xl"></div>`).join("")}</section>
+    <div class="dashboard-neutral-loading-main" aria-hidden="true"><div class="skeleton-shimmer h-72 rounded-2xl"></div><div class="skeleton-shimmer h-72 rounded-2xl"></div></div>
+    <div class="dashboard-neutral-loading-bottom" aria-hidden="true"><div class="skeleton-shimmer h-52 rounded-2xl"></div><div class="skeleton-shimmer h-52 rounded-2xl"></div></div>
+  </div>`;
 }
 
-function renderDashboardViewSkeleton(){
+function renderAccountDashboardSkeleton(accountType){
+if(accountType === "private"){
+  return `
+    <div class="private-seller-overview private-dashboard-loading-skeleton" role="status" aria-label="Loading private seller dashboard">
+      <header class="private-overview-welcome">
+        <div class="private-dashboard-skeleton-heading">
+          <span class="skeleton-shimmer h-3 w-32 rounded"></span>
+          <span class="skeleton-shimmer h-8 w-64 max-w-full rounded-md"></span>
+          <span class="skeleton-shimmer h-3.5 w-80 max-w-full rounded"></span>
+        </div>
+        <span class="skeleton-shimmer h-11 w-36 rounded-xl"></span>
+      </header>
+      <section class="private-overview-stats" aria-hidden="true">
+        ${Array.from({length:5},()=>`<article class="private-overview-stat"><span class="skeleton-shimmer h-3 w-24 rounded"></span><span class="skeleton-shimmer h-8 w-16 rounded-md"></span><span class="skeleton-shimmer h-3 w-32 max-w-full rounded"></span></article>`).join("")}
+      </section>
+      <section class="private-overview-panel private-dashboard-skeleton-panel" aria-hidden="true">
+        <div class="private-dashboard-skeleton-heading"><span class="skeleton-shimmer h-3 w-24 rounded"></span><span class="skeleton-shimmer h-6 w-48 rounded-md"></span><span class="skeleton-shimmer h-3 w-64 max-w-full rounded"></span></div>
+        <div class="private-dashboard-skeleton-stat-grid">${Array.from({length:3},()=>`<span class="skeleton-shimmer h-20 rounded-xl"></span>`).join("")}</div>
+      </section>
+      <section class="private-overview-panel private-dashboard-skeleton-panel" aria-hidden="true">
+        <div class="private-dashboard-skeleton-heading"><span class="skeleton-shimmer h-3 w-28 rounded"></span><span class="skeleton-shimmer h-6 w-52 rounded-md"></span><span class="skeleton-shimmer h-3 w-72 max-w-full rounded"></span></div>
+        ${Array.from({length:3},()=>`<span class="skeleton-shimmer h-16 rounded-xl"></span>`).join("")}
+      </section>
+      <div class="private-dashboard-skeleton-heading"><span class="skeleton-shimmer h-3 w-32 rounded"></span><span class="skeleton-shimmer h-6 w-64 max-w-full rounded-md"></span></div>
+      <div class="dashboard-analytics-grid private-overview-analytics-grid private-dashboard-skeleton-bottom" aria-hidden="true">
+        <section class="private-overview-panel dashboard-chart-card"><span class="skeleton-shimmer h-6 w-48 rounded-md"></span><span class="skeleton-shimmer h-48 w-full rounded-xl"></span></section>
+        <section class="private-overview-panel dashboard-chart-card"><span class="skeleton-shimmer h-6 w-44 rounded-md"></span><span class="skeleton-shimmer h-48 w-full rounded-xl"></span></section>
+      </div>
+    </div>`;
+}
+
+/* Never guess an account type during boot. The neutral first-paint
+   shell remains in place until the authenticated profile resolves to
+   one of the two supported account types. */
+if(accountType !== "dealer"){
+  return renderDashboardAccountLoadingFrame();
+}
 
 return `
-
-<!-- KPI CARDS -->
-<div class="
-dashboard-kpi-grid
-grid
-grid-cols-1
-sm:grid-cols-2
-xl:grid-cols-3
-gap-4
-lg:gap-6
-items-stretch
-">
-
-${renderDashboardKpiSkeletons(3)}
-
-</div>
-
-<!-- CHART CARDS -->
-<div class="
-grid
-grid-cols-1
-xl:grid-cols-2
-gap-4
-lg:gap-6
-mt-6
-">
-
-  <div class="dashboard-chart-card p-6">
-
-    <div class="skeleton-shimmer h-3 w-28 rounded mb-3"></div>
-    <div class="skeleton-shimmer h-6 w-48 rounded-md mb-6"></div>
-
-    <div class="space-y-3">
-      <div class="skeleton-shimmer h-3 w-full rounded"></div>
-      <div class="skeleton-shimmer h-3 w-5/6 rounded"></div>
-      <div class="skeleton-shimmer h-3 w-2/3 rounded"></div>
-      <div class="skeleton-shimmer h-40 w-full rounded-xl mt-4"></div>
+  <div class="dealer-dashboard-overview dealer-dashboard-loading-skeleton" role="status" aria-label="Loading dealership dashboard">
+    <header class="dealer-overview-welcome">
+      <div class="dealer-overview-brand"><span class="skeleton-shimmer dealer-dashboard-skeleton-logo"></span><div class="dashboard-account-skeleton-stack"><span class="skeleton-shimmer h-3 w-32 rounded"></span><span class="skeleton-shimmer h-8 w-64 max-w-full rounded-md"></span><span class="skeleton-shimmer h-3.5 w-80 max-w-full rounded"></span><span class="skeleton-shimmer h-3 w-72 max-w-full rounded"></span></div></div>
+      <span class="skeleton-shimmer h-11 w-36 rounded-xl"></span>
+    </header>
+    <section class="dealer-overview-kpis" aria-hidden="true">
+      ${Array.from({length:5},()=>`<article class="dealer-overview-kpi"><span class="skeleton-shimmer h-3 w-24 rounded"></span><span class="skeleton-shimmer h-8 w-16 rounded-md"></span><span class="skeleton-shimmer h-3 w-32 max-w-full rounded"></span></article>`).join("")}
+    </section>
+    <div class="dealer-overview-main-grid" aria-hidden="true">
+      <section class="dealer-overview-panel dealer-overview-analytics">
+        <div class="dealer-overview-panel-heading">
+          <div><p class="dealer-overview-eyebrow">Performance trends</p><h2>Marketplace analytics</h2><p>Realtime dealership engagement</p></div>
+          <div class="dealer-dashboard-loading-controls"><span class="skeleton-shimmer h-8 w-28 rounded-lg"></span><span class="skeleton-shimmer h-9 w-24 rounded-lg"></span></div>
+        </div>
+        <div class="dealer-overview-chart-summary"><div><span class="skeleton-shimmer h-3 w-24 rounded"></span><span class="skeleton-shimmer h-7 w-20 rounded-md"></span></div><span class="skeleton-shimmer h-3 w-20 rounded"></span></div>
+        <span class="skeleton-shimmer h-48 w-full rounded-xl"></span>
+      </section>
+      <section class="dealer-overview-panel dealer-overview-most-viewed">
+        <div class="dealer-overview-panel-heading"><div><p class="dealer-overview-eyebrow">Inventory insights</p><h2>Most viewed vehicles</h2><p>Your top performing listings</p></div></div>
+        <div class="dealer-overview-loading-rows">${Array.from({length:3},()=>`<span class="skeleton-shimmer"></span>`).join("")}</div>
+      </section>
     </div>
-
-  </div>
-
-  <div class="dashboard-chart-card p-6">
-
-    <div class="skeleton-shimmer h-3 w-28 rounded mb-3"></div>
-    <div class="skeleton-shimmer h-6 w-40 rounded-md mb-6"></div>
-
-    <div class="space-y-3">
-      <div class="skeleton-shimmer h-3 w-full rounded"></div>
-      <div class="skeleton-shimmer h-3 w-4/6 rounded"></div>
-      <div class="skeleton-shimmer h-40 w-full rounded-xl mt-4"></div>
+    <div class="dealer-overview-bottom-grid" aria-hidden="true">
+      <section class="dealer-overview-panel"><div class="dealer-overview-panel-heading"><div><p class="dealer-overview-eyebrow">Buyer engagement</p><h2>Recent activity</h2></div></div><div class="dealer-overview-loading-rows">${Array.from({length:3},()=>`<span class="skeleton-shimmer"></span>`).join("")}</div></section>
+      <section class="dealer-overview-panel"><div class="dealer-overview-panel-heading"><div><p class="dealer-overview-eyebrow">Updates</p><h2>Notifications</h2></div></div><div class="dealer-overview-loading-rows">${Array.from({length:3},()=>`<span class="skeleton-shimmer"></span>`).join("")}</div></section>
     </div>
+  </div>`;
+}
 
-  </div>
-
-</div>
-
-`;
-
+function revealDashboardSidebarNav(){
+  const nav = document.getElementById("dashboardSidebarNav");
+  if(nav) nav.hidden = false;
+  document.getElementById("dashboardSidebarNavLoading")?.remove();
 }
 
 function renderNotificationSkeletons(count = 3){
@@ -643,7 +649,8 @@ behaviour.
 export function renderDashboardShell({
   activeNav = "",
   mobileTitle = "Overview",
-  content = ""
+  content = "",
+  loadingSidebar = false
 }){
 
 const isStandalone =
@@ -654,15 +661,19 @@ const isStandalone =
 const viewAction = (view) =>
 isStandalone
 ? `goDashboardView('${view}')`
-: `loadView('${view}')`;
+: `navigateDashboardView('${view}')`;
 
 const crmAction =
 isStandalone
 ? "window.__CURRENT_OPEN_LEAD_ID__ = null; goDashboardView('crm');"
 : `
 window.__CURRENT_OPEN_LEAD_ID__ = null;
-loadView('crm');
+window.__CRM_FORCE_REFRESH__ = true;
+navigateDashboardView('crm');
 `;
+const vehicleInterestsAction = isStandalone
+? "goDashboardView('vehicle-interests')"
+: "navigateDashboardView('vehicle-interests')";
 
 /* PHASE 17 — hydrate the shared profile section on every page
    that renders through this shell. Runs identically on desktop
@@ -710,6 +721,8 @@ mb-4
 type="button"
 onclick="toggleDashboardSidebar()"
 aria-label="Open dashboard menu"
+aria-controls="dashboardSidebar"
+aria-expanded="false"
 title="Open dashboard menu"
 class="
 dashboard-mobile-menu
@@ -793,6 +806,7 @@ overflow-x-clip
 <!-- SIDEBAR -->
 <aside
 id="dashboardSidebar"
+aria-label="Dashboard navigation"
 class="
 dashboard-sidebar
 fixed
@@ -820,6 +834,16 @@ flex-col
 ">
 
 <div class="sidebar-glow"></div>
+
+<!-- MOBILE DRAWER HEADER -->
+<div class="dashboard-drawer-header">
+  <img src="${asset("/assets/logo1.webp")}" alt="Helpufin Auto" width="1080" height="360" class="dashboard-drawer-logo" draggable="false" />
+  <button type="button" class="dashboard-sidebar-close" onclick="toggleDashboardSidebar(false)" aria-label="Close dashboard menu" title="Close dashboard menu">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path stroke-linecap="round" stroke-linejoin="round" d="m6 6 12 12M18 6 6 18" />
+    </svg>
+  </button>
+</div>
 
 <!-- DEALER PROFILE (PHASE 17 — functional user profile section.
      Same card, spacing and typography as before; the avatar now
@@ -953,8 +977,13 @@ Edit Dealership Page
 </button>
 
 <!-- NAVIGATION -->
+${loadingSidebar ? `
+<div id="dashboardSidebarNavLoading" class="grid gap-1.5 px-1" aria-hidden="true">
+  ${Array.from({length:9},(_,index)=>`<div class="flex min-h-[48px] items-center gap-3 rounded-xl px-3 ${index === 0 || index === 4 || index === 8 ? "mt-2" : ""}"><span class="skeleton-shimmer h-5 w-5 shrink-0 rounded-md"></span><span class="skeleton-shimmer h-3.5 rounded" style="width:${[72,84,78,70,92,96,76,98,118][index]}px"></span></div>`).join("")}
+</div>` : ""}
 <nav
 id="dashboardSidebarNav"
+${loadingSidebar ? "hidden" : ""}
 class="
 sidebar-nav
 flex-1
@@ -1136,7 +1165,7 @@ cursor-pointer
 active:scale-[0.98]
 transition
 "
-onclick="${isStandalone ? "goPrivateSellerLeads()" : "loadView('private-leads')"}">
+onclick="${isStandalone ? "goPrivateSellerLeads()" : "navigateDashboardView('private-leads')"}">
 
 <span class="nav-icon" aria-hidden="true">
   <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -1176,15 +1205,33 @@ onclick="${crmAction}">
 CRM Leads
 </span>
 
-<!-- New-interest badge: count of unread "New Vehicle Interest"
-     CRM notifications whose lead is still status "interested".
-     Updated by window.updateCRMInterestBadges(). -->
-<span
-id="crmNavBadge"
-class="hidden ml-auto min-w-[20px] text-center text-[10px] font-bold leading-none text-white bg-[#E48A2F] rounded-full px-1.5 py-1"
->
-0
+</button>
+
+<button
+type="button"
+id="vehicleInterestsNavItem"
+hidden
+style="display:none"
+class="
+nav-item
+min-h-[48px]
+w-full
+relative
+z-[120]
+pointer-events-auto
+cursor-pointer
+active:scale-[0.98]
+transition
+"
+onclick="${vehicleInterestsAction}">
+
+<span class="nav-icon" aria-hidden="true">♡</span>
+
+<span>
+Vehicle Interests
 </span>
+
+<span id="vehicleInterestsNavBadge" class="hidden ml-auto min-w-[20px] text-center text-[10px] font-bold leading-none text-white bg-[#E48A2F] rounded-full px-1.5 py-1" aria-label="Unread vehicle-interest notifications">0</span>
 
 </button>
 
@@ -1401,7 +1448,7 @@ const isStandalone =
 const action = (view) =>
 isStandalone
 ? `goDashboardView('${view}')`
-: `loadView('${view}')`;
+: `navigateDashboardView('${view}')`;
 
 if(accountType === "dealer"){
 
@@ -1711,12 +1758,18 @@ __dashProfileHydrating = false;
 function applyDashboardProfile(profile){
 
 const crmNavItem = document.getElementById("crmNavItem");
+const vehicleInterestsNavItem = document.getElementById("vehicleInterestsNavItem");
 const privateSellerLeadsNavItem = document.getElementById("privateSellerLeadsNavItem");
 const accountType = normalizeDashboardAccountType(profile?.account_type);
 if(crmNavItem){
 const isDealer = accountType === "dealer";
 crmNavItem.hidden = !isDealer;
 crmNavItem.style.display = isDealer ? "" : "none";
+}
+if(vehicleInterestsNavItem){
+const isDealer = accountType === "dealer";
+vehicleInterestsNavItem.hidden = !isDealer;
+vehicleInterestsNavItem.style.display = isDealer ? "" : "none";
 }
 if(privateSellerLeadsNavItem){
 const isPrivateSeller = accountType === "private";
@@ -4713,6 +4766,7 @@ if(
 window.__DASHBOARD_BOOTING__ ||
 window.__DASHBOARD_LOADING__
 ){
+window.__DASHBOARD_PENDING_HISTORY_STATE__ = history.state;
 return;
 }
 
@@ -4757,23 +4811,63 @@ if(box) box.innerHTML = `<div role="alert" class="rounded-2xl border border-ambe
 return;
 }
 
+/* Finish the account-scoped sidebar before exposing navigation. */
+if(accountType !== "unknown"){
+  applyDashboardProfile(profile || { account_type: accountType });
+  await renderFinanceNav();
+  revealDashboardSidebarNav();
+}
+
 const expectedPath = accountType === "dealer" ? "/dashboard/dealer" : "/dashboard/private";
 const currentPath = stripBase(window.location.pathname).replace(/\/$/, "") || "/dashboard";
 if(currentPath === "/dashboard" || currentPath === "/dashboard/private" || currentPath === "/dashboard/dealer"){
 if(currentPath !== expectedPath){
-navigate(expectedPath);
-return;
+const canonicalState = history.state && typeof history.state === "object"
+  ? { ...history.state }
+  : {};
+canonicalState.path = expectedPath;
+canonicalState.dashboardAccountType = accountType;
+history.replaceState(canonicalState, "", route(expectedPath));
 }
 }
 
 const accountViewKey = `dashboardView:${accountType}`;
 const lastViewAccountType = sessionStorage.getItem("dashboardViewAccountType");
-const savedView = lastViewAccountType === accountType
-? (sessionStorage.getItem(accountViewKey) || sessionStorage.getItem("dashboardView") || "overview")
-: "overview";
+const navigationState = history.state && typeof history.state === "object" ? history.state : {};
+const pendingConvertedLeadId = accountType === "dealer"
+  ? sessionStorage.getItem("hufaOpenCrmLeadId")
+  : null;
+const historyView = navigationState.dashboardAccountType === accountType &&
+  typeof navigationState.dashboardView === "string"
+  ? navigationState.dashboardView
+  : null;
+const restoredDashboardView = pendingConvertedLeadId
+  ? "crm"
+  : historyView || (lastViewAccountType === accountType
+    ? (sessionStorage.getItem(accountViewKey) || sessionStorage.getItem("dashboardView") || "overview")
+    : "overview");
+const savedView = restoredDashboardView;
 sessionStorage.setItem("dashboardViewAccountType", accountType);
 sessionStorage.setItem("dashboardView", savedView);
+sessionStorage.setItem(accountViewKey, savedView);
 window.__DASHBOARD_ACCOUNT_TYPE__ = accountType;
+window.__CURRENT_OPEN_LEAD_ID__ = historyView === "crm" ? (navigationState.crmLeadId || null) : null;
+window.__CRM_PROFILE_ACTIVE_LEAD_ID__ = window.__CURRENT_OPEN_LEAD_ID__;
+window.__CRM_PROFILE_ACTIVE_WORKSPACE__ = window.__CURRENT_OPEN_LEAD_ID__
+  ? (navigationState.crmWorkspace || "overview")
+  : null;
+
+/* Only the initial overview boot uses the account-aware page skeleton.
+   Other saved views retain their existing loading behavior. */
+window.__DASHBOARD_INITIAL_OVERVIEW_PENDING__ = savedView === "overview"
+  ? accountType
+  : null;
+if(savedView === "overview"){
+  const initialDashboardView = document.getElementById("dashboardView");
+  if(initialDashboardView){
+    initialDashboardView.innerHTML = renderAccountDashboardSkeleton(accountType);
+  }
+}
 
 window.__CURRENT_DASHBOARD_VIEW__ =
 savedView;
@@ -4798,12 +4892,30 @@ if(dashboardView){
 window.__DASHBOARD_BOOTING__ = false;
 window.__DASHBOARD_LOADING__ = false;
 
+const pendingHistoryState = window.__DASHBOARD_PENDING_HISTORY_STATE__;
+window.__DASHBOARD_PENDING_HISTORY_STATE__ = null;
+if(
+pendingHistoryState &&
+stripBase(window.location.pathname).startsWith("/dashboard") &&
+pendingHistoryState.dashboardAccountType === window.__DASHBOARD_ACCOUNT_TYPE__ &&
+typeof pendingHistoryState.dashboardView === "string"
+){
+sessionStorage.setItem("dashboardView", pendingHistoryState.dashboardView);
+sessionStorage.setItem(`dashboardView:${window.__DASHBOARD_ACCOUNT_TYPE__}`, pendingHistoryState.dashboardView);
+sessionStorage.setItem("dashboardViewAccountType", window.__DASHBOARD_ACCOUNT_TYPE__);
+window.__CURRENT_OPEN_LEAD_ID__ = pendingHistoryState.crmLeadId || null;
+window.__CRM_PROFILE_ACTIVE_LEAD_ID__ = window.__CURRENT_OPEN_LEAD_ID__;
+window.__CRM_PROFILE_ACTIVE_WORKSPACE__ = pendingHistoryState.crmWorkspace || null;
+await window.loadView(pendingHistoryState.dashboardView, true);
+}
+
 }
 
 }, 0);
 
   return renderDashboardShell({
     mobileTitle: "Overview",
+    loadingSidebar: true,
     content: `
 
 <!-- MAIN VIEW -->
@@ -4819,7 +4931,7 @@ relative
 <!-- Initial skeleton state: shown immediately on first paint so the
      dashboard never displays an empty content area before the active
      view loads. loadView() replaces this with the real view. -->
-${renderDashboardViewSkeleton()}
+${renderDashboardAccountLoadingFrame()}
 
 </div>
     `
@@ -5600,6 +5712,7 @@ dashboardView.innerHTML = html;
 /* ====================== */
 
 window.saveLeadNote = async function(leadId){
+const leadRef=parseCRMLeadRef(leadId);
 
 const note =
 document
@@ -5607,35 +5720,43 @@ document
 ?.value
 ?.trim();
 
-if(!note) return;
+if(!note || window.__CRM_NOTE_INSERT_PENDING__) return;
+window.__CRM_NOTE_INSERT_PENDING__ = true;
 
 const { data:userData } =
 await supabase.auth.getUser();
 
-if(!userData?.user) return;
+if(!userData?.user){toast("Please sign in again to save this note.");window.__CRM_NOTE_INSERT_PENDING__ = false;return;}
 
 const user =
 userData.user;
 
-const { data, error } =
+let data, error;
+try{
+({ data, error } =
 await supabase
 .from("crm_notes")
 .insert({
 
-lead_id: leadId,
+...(leadRef.type === "crm" ? {crm_lead_id:leadRef.id} : {lead_id:leadRef.id}),
 
 dealer_id: user.id,
 
 note
 
 })
-.select();
+.select("id,lead_id,crm_lead_id,dealer_id,note")
+.single());
+}catch(saveError){
+ toast("Failed to save note. Please try again.");
+ window.__CRM_NOTE_INSERT_PENDING__ = false;
+ return;
+}
 
-if(error){
-
-alert(
-"Failed to save note"
-);
+const savedLeadId=leadRef.type === "crm" ? data?.crm_lead_id : data?.lead_id;
+if(error || !data || String(savedLeadId) !== String(leadRef.id) || String(data.dealer_id) !== String(user.id) || data.note !== note){
+toast("Failed to save note. Please try again.");
+window.__CRM_NOTE_INSERT_PENDING__ = false;
 
 /* Failed insert retains the lead's draft. */
 return;
@@ -5647,10 +5768,9 @@ await clearCrmNoteDraftForLead(leadId);
 
 await openLeadNotes(leadId);
 await loadCRMNotifications();
+toast("Note saved successfully.");
 
 if(window.__CURRENT_OPEN_LEAD_ID__){
-await openLeadNotes(leadId);
-
 const noteBox =
 document.getElementById("crmNewNote");
 
@@ -5660,8 +5780,37 @@ noteBox.value = "";
 }else{
   await loadCRMLeads();
 }
+window.__CRM_NOTE_INSERT_PENDING__ = false;
 
 };
+
+window.updateLeadNote = async function(leadId, noteId){
+const leadRef=parseCRMLeadRef(leadId);
+const editor = document.getElementById(`crmEditNote-${String(noteId)}`);
+const note = editor?.value?.trim();
+if(!note || window.__CRM_NOTE_UPDATE_PENDING__) return;
+window.__CRM_NOTE_UPDATE_PENDING__ = true;
+try{
+ let noteQuery=supabase.from("crm_notes").update({note}).eq("id",noteId).eq(leadRef.type === "crm" ? "crm_lead_id" : "lead_id",leadRef.id);
+ const {data, error} = await noteQuery.select("id,note").maybeSingle();
+ if(error || !data || String(data.id) !== String(noteId) || data.note !== note){
+  console.error("CRM note update was not confirmed.", {code:error?.code || null, status:error?.status || null, message:error?.message || null, returnedRow:Boolean(data), returnedIdMatches:Boolean(data) && String(data.id) === String(noteId), returnedTextMatches:Boolean(data) && data.note === note});
+  toast("Failed to update note. Please try again.");
+  return;
+ }
+ toast("Note updated successfully.");
+ await openLeadNotes(leadId);
+}catch(error){console.error("CRM note update request failed.", {name:error?.name || "Error", message:error?.message || "Unknown update failure"});toast("Failed to update note. Please try again.");}
+finally{window.__CRM_NOTE_UPDATE_PENDING__ = false;}
+};
+
+window.cancelLeadNoteEdit = function(leadId){ openLeadNotes(leadId); };
+
+function parseCRMLeadRef(value){
+  const raw=String(value ?? "");
+  return raw.startsWith("crm:") ? {type:"crm",id:raw.slice(4)} : {type:"enquiry",id:raw};
+}
+function crmLeadRef(id){ return `crm:${String(id ?? "")}`; }
 
 window.updateLead = async function(id, status){
 
@@ -5680,11 +5829,13 @@ btn.disabled = true;
 
 });
 
+const leadRef=parseCRMLeadRef(id);
+const leadTable=leadRef.type === "crm" ? "crm_leads" : "enquiries";
 const { data:existingLead } =
 await supabase
-.from("enquiries")
+.from(leadTable)
 .select("*")
-.eq("id", id)
+.eq("id", leadRef.id)
 .single();
 
 if(!existingLead){
@@ -5700,17 +5851,21 @@ existingLead.status || "new";
 
 const { error:updateError } =
 await supabase
-.from("enquiries")
+.from(leadTable)
 .update({
 status: status
 })
-.eq("id", id);
+.eq("id", leadRef.id);
 
 if(updateError){
 
 throw updateError;
 
 }
+
+/* Keep the locally filtered pipeline responsive while the normal full
+   refresh below rebuilds the authoritative enriched cache. */
+window.patchCRMLeadCache(id, {status}, true);
 
 console.log(
 "Lead status updated:",
@@ -5729,7 +5884,7 @@ await supabase
 .from("crm_status_history")
 .insert({
 
-lead_id: id,
+...(leadRef.type === "crm" ? {crm_lead_id:leadRef.id} : {lead_id:leadRef.id}),
 
 old_status: oldStatus,
 
@@ -5755,24 +5910,17 @@ try{
 const { data:userData } =
 await supabase.auth.getUser();
 
-if(userData?.user){
+if(userData?.user && leadRef.type === "enquiry"){
 
-await supabase
-.from("crm_notifications")
-.insert({
-
-lead_id: id,
-
-dealer_id:
-userData.user.id,
-
-title:
-"Lead Status Updated",
-
-message:
-`${oldStatus} → ${status}`
-
-});
+const {error:notificationError} = await supabase.rpc(
+  "create_dealer_crm_notification",
+  {
+    p_enquiry_id: leadRef.id,
+    p_event: "lead_status_updated",
+    p_task_id: null
+  }
+);
+if(notificationError) throw notificationError;
 
 }
 
@@ -5845,6 +5993,10 @@ window.deleteLead = async function(leadId){
     return;
   }
 
+  /* Invalidate in-flight reads while deletion is in progress. Keep the
+     current cache usable if the delete later fails. */
+  window.bumpCRMLeadRequestGeneration();
+
   try{
 
     console.log("Deleting lead:", leadId);
@@ -5879,6 +6031,8 @@ window.deleteLead = async function(leadId){
     }
 
     window.__CURRENT_OPEN_LEAD_ID__ = null;
+
+    window.invalidateCRMLeadCache();
 
     await loadCRMLeads();
 
@@ -5942,10 +6096,18 @@ dashboard pre-set to the requested view via the
 existing saved-view boot mechanism.
 ========================================= */
 
-window.goDashboardView = function(view){
+window.goDashboardView = async function(view){
 
 try{
 sessionStorage.setItem("dashboardView", view);
+const profile = await getUserProfile();
+const accountType = normalizeDashboardAccountType(profile?.account_type);
+if(accountType !== "unknown"){
+window.__DASHBOARD_ACCOUNT_TYPE__ = accountType;
+sessionStorage.setItem(`dashboardView:${accountType}`, view);
+sessionStorage.setItem("dashboardViewAccountType", accountType);
+if(view === "overview") sessionStorage.removeItem("hufaOpenCrmLeadId");
+}
 }catch(err){}
 
 navigate("/dashboard");
@@ -14872,6 +15034,7 @@ if(shouldOpen){
 
 sidebar.classList.remove("translate-x-[-110%]");
 sidebar.classList.add("translate-x-0");
+sidebar.closest(".dashboard-shell")?.classList.add("dashboard-sidebar-open");
 
 overlay.classList.remove("hidden");
 overlay.style.opacity = "1";
@@ -14891,10 +15054,23 @@ document.body.style.touchAction = "none";
 
 }
 
+const menuButton = document.querySelector(".dashboard-mobile-menu");
+if(menuButton){
+  menuButton.setAttribute("aria-expanded", "true");
+  menuButton.setAttribute("aria-label", "Close dashboard menu");
+  menuButton.setAttribute("title", "Close dashboard menu");
+}
+requestAnimationFrame(()=>{
+  if(sidebar.classList.contains("translate-x-0")){
+    document.querySelector(".dashboard-sidebar-close")?.focus({ preventScroll:true });
+  }
+});
+
 }else{
 
 sidebar.classList.remove("translate-x-0");
 sidebar.classList.add("translate-x-[-110%]");
+sidebar.closest(".dashboard-shell")?.classList.remove("dashboard-sidebar-open");
 
 overlay.style.opacity = "0";
 overlay.style.pointerEvents = "none";
@@ -14913,6 +15089,14 @@ overlay.classList.add("hidden");
 }, 250);
 
 restoreDashboardBodyScrollStyles();
+
+const menuButton = document.querySelector(".dashboard-mobile-menu");
+if(menuButton){
+  menuButton.setAttribute("aria-expanded", "false");
+  menuButton.setAttribute("aria-label", "Open dashboard menu");
+  menuButton.setAttribute("title", "Open dashboard menu");
+  if(sidebar.contains(document.activeElement)) menuButton.focus({ preventScroll:true });
+}
 
 }
 
@@ -14965,6 +15149,15 @@ if(closeBtn && closeBtn.contains(event.target)) return;
 /* Anywhere else outside the menu closes it */
 window.toggleDashboardSidebar(false);
 
+});
+
+document.addEventListener("keydown", function(event){
+  if(event.key !== "Escape" || window.innerWidth >= 1280) return;
+  const sidebar = document.getElementById("dashboardSidebar");
+  if(sidebar?.classList.contains("translate-x-0")){
+    event.preventDefault();
+    window.toggleDashboardSidebar(false);
+  }
 });
 
 /* ====================== */
@@ -15506,6 +15699,10 @@ const DASHBOARD_PAGE_HEADINGS = {
     title: "CRM Leads",
     description: "Manage potential buyers, follow up on enquiries and move leads through your sales pipeline."
   },
+  "vehicle-interests": {
+    title: "Vehicle Interests",
+    description: "View customers who asked to be contacted about your dealership vehicles."
+  },
   "private-leads": {
     title: "My Leads",
     description: "Review buyer enquiries and interest in your vehicles, then reply in Messages."
@@ -15548,7 +15745,65 @@ export function renderDashboardPageHeading(key){
 
 }
 
+/* Dashboard sub-views keep the same pathname, so record explicit view
+   changes in browser history.state without changing the URL. Browser Back
+   and Forward can then restore the selected dashboard panel. */
+window.navigateDashboardView = async function(view){
+const accountType = normalizeDashboardAccountType(window.__DASHBOARD_ACCOUNT_TYPE__);
+if(accountType === "unknown" || typeof window.loadView !== "function") return;
+
+const currentState = history.state && typeof history.state === "object"
+  ? { ...history.state }
+  : {};
+const clearingProfileSelection = view === "crm" && currentState.crmLeadId && !window.__CURRENT_OPEN_LEAD_ID__;
+const alreadyAtView = !clearingProfileSelection && currentState.dashboardView === view &&
+  currentState.dashboardAccountType === accountType;
+const alreadyShowingView = !clearingProfileSelection && window.__CURRENT_DASHBOARD_VIEW__ === view;
+
+try{
+sessionStorage.setItem("dashboardView", view);
+sessionStorage.setItem(`dashboardView:${accountType}`, view);
+sessionStorage.setItem("dashboardViewAccountType", accountType);
+}catch(err){}
+
+if(!alreadyAtView && !alreadyShowingView){
+currentState.path = window.location.pathname + window.location.search;
+currentState.scroll = window.scrollY;
+currentState.dashboardView = view;
+currentState.dashboardAccountType = accountType;
+if(view !== "crm"){
+delete currentState.crmLeadId;
+delete currentState.crmWorkspace;
+}
+if(clearingProfileSelection){
+delete currentState.crmLeadId;
+delete currentState.crmWorkspace;
+}
+history.pushState(currentState, "", window.location.href);
+}else if(!alreadyAtView){
+currentState.path = window.location.pathname + window.location.search;
+currentState.scroll = window.scrollY;
+currentState.dashboardView = view;
+currentState.dashboardAccountType = accountType;
+history.replaceState(currentState, "", window.location.href);
+}
+if(window.__DASHBOARD_BOOTING__ || window.__DASHBOARD_LOADING__){
+window.__DASHBOARD_PENDING_HISTORY_STATE__ = history.state;
+}
+
+await window.loadView(view);
+};
+
 window.loadView = async function(view){
+
+/* The boot gate belongs only to the first overview render. A user or
+   realtime-triggered view change keeps the established interaction path. */
+if(
+  window.__DASHBOARD_INITIAL_OVERVIEW_PENDING__ &&
+  !(arguments[1] === true && window.__DASHBOARD_BOOTING__)
+){
+  window.__DASHBOARD_INITIAL_OVERVIEW_PENDING__ = null;
+}
 
 /* PHASE 5B — the Trade-In Centre VIEW loading state (mounted by
    the "tradeins" branch below) is released on EVERY exit path —
@@ -15560,6 +15815,9 @@ try{
 const accountType = normalizeDashboardAccountType(window.__DASHBOARD_ACCOUNT_TYPE__);
 if(accountType === "unknown") return;
 if(accountType === "private" && (view === "crm" || view === "finance")){
+view = "overview";
+}
+if(view === "vehicle-interests" && accountType !== "dealer"){
 view = "overview";
 }
 if(view === "private-leads" && accountType !== "private"){
@@ -15678,7 +15936,10 @@ mobileTitle.innerText = titleText;
 const activeBtn = Array.from(
 document.querySelectorAll(".nav-item")
 ).find(btn =>
-btn.getAttribute("onclick") === `loadView('${view}')`
+[
+  `loadView('${view}')`,
+  `navigateDashboardView('${view}')`
+].includes(btn.getAttribute("onclick"))
 );
 
 if(activeBtn){
@@ -15764,7 +16025,7 @@ box.innerHTML = isPrivateSellerOverview ? `
         <h2 id="privateInventorySnapshotTitle" class="private-overview-section-title">Inventory snapshot</h2>
         <p class="private-overview-section-copy">A quick look at your listings and package capacity.</p>
       </div>
-      <button type="button" class="private-overview-secondary-button" onclick="loadView('inventory')">View Inventory</button>
+      <button type="button" class="private-overview-secondary-button" onclick="navigateDashboardView('inventory')">View Inventory</button>
     </div>
     <div class="private-overview-inventory-grid" aria-live="polite">
       <article class="private-overview-inventory-stat">
@@ -15792,7 +16053,7 @@ box.innerHTML = isPrivateSellerOverview ? `
         <h2 id="privateSellerBuyerActivityTitle" class="private-overview-section-title">Recent Buyer Activity</h2>
         <p class="private-overview-section-copy">Recent enquiries and interest in your vehicles.</p>
       </div>
-      <button type="button" class="private-overview-secondary-button" onclick="loadView('private-leads')">View All Leads</button>
+      <button type="button" class="private-overview-secondary-button" onclick="navigateDashboardView('private-leads')">View All Leads</button>
     </div>
     <div id="privateSellerBuyerActivityList" class="space-y-3" aria-live="polite">
       <div role="status" class="private-overview-state">Loading recent buyer activity…</div>
@@ -15862,270 +16123,117 @@ box.innerHTML = isPrivateSellerOverview ? `
 
 ` : `
 
-${renderDashboardPageHeading("overview")}
+<div class="dealer-dashboard-overview">
 
-<!-- PRIMARY PERFORMANCE AREA -->
-<section
-id="dashboardKpis"
-class="ov-hero"
-aria-label="Primary dealership performance">
-
-<header class="ov-hero-head">
-
-<div class="min-w-0">
-
-<p class="ov-eyebrow">Performance</p>
-
-<h2 class="ov-hero-title">Dealership Performance</h2>
-
-</div>
-
+<header class="dealer-overview-welcome">
+  <div class="dealer-overview-brand">
+    <img src="${asset("/assets/logo1.webp")}" alt="Helpufin Auto" class="dealer-overview-logo">
+    <div class="min-w-0">
+      <p class="dealer-overview-eyebrow">Dealership overview</p>
+      <h1>Welcome back, <span>${escapeHtmlAttr(window.__DASHBOARD_DISPLAY_NAME__ || "there")}</span></h1>
+      <p>More Cars. More Choice. <span>Manage your dealership performance and buyer activity.</span></p>
+    </div>
+  </div>
+  <button type="button" class="dealer-overview-primary" onclick="goUpload()">Add a vehicle</button>
 </header>
 
-<div class="ov-hero-metrics">
-
-<div class="ov-hero-metric">
-
-<p class="ov-metric-label">Total Views</p>
-
-<h2 id="kpiViews" class="ov-hero-number">--</h2>
-
-<p class="ov-metric-sub">Vehicle profile engagement</p>
-
-</div>
-
-<div class="ov-hero-metric">
-
-<p class="ov-metric-label">Total Saves</p>
-
-<h2 id="kpiSaves" class="ov-hero-number">--</h2>
-
-<p class="ov-metric-sub">Buyers saving inventory</p>
-
-</div>
-
-</div>
-
+<section id="dashboardKpis" class="dealer-overview-kpis" aria-label="Dealership performance">
+  <article class="dealer-overview-kpi dealer-overview-kpi-primary">
+    <p>Total views</p><strong id="kpiViews"><span class="skeleton-shimmer inline-block h-8 w-14 rounded-md"></span></strong><span>Vehicle profile engagement</span>
+  </article>
+  <article class="dealer-overview-kpi dealer-overview-kpi-primary">
+    <p>Total saves</p><strong id="kpiSaves"><span class="skeleton-shimmer inline-block h-8 w-14 rounded-md"></span></strong><span>Buyers saving inventory</span>
+  </article>
+  <article class="dealer-overview-kpi">
+    <p>Enquiries</p><strong id="kpiEnquiries"><span class="skeleton-shimmer inline-block h-8 w-14 rounded-md"></span></strong><span>Lead generation activity</span>
+  </article>
+  <article class="dealer-overview-kpi">
+    <p>Interested buyers</p><strong id="kpiInterested"><span class="skeleton-shimmer inline-block h-8 w-14 rounded-md"></span></strong><span>High intent customers</span>
+  </article>
+  <article class="dealer-overview-kpi">
+    <p>Finance requests</p><strong id="kpiFinance"><span class="skeleton-shimmer inline-block h-8 w-14 rounded-md"></span></strong><span>Applications submitted</span>
+  </article>
 </section>
 
-<!-- SECONDARY LEAD / CUSTOMER ACTIVITY -->
-<section class="ov-leads" aria-label="Lead and customer activity">
-
-<p class="ov-eyebrow dark">Lead &amp; Customer Activity</p>
-
-<div class="ov-leads-grid">
-
-<div class="ov-lead-item">
-
-<p class="ov-lead-label">Enquiries</p>
-
-<h3 id="kpiEnquiries" class="ov-lead-number">--</h3>
-
-<p class="ov-lead-sub">Lead generation activity</p>
-
-</div>
-
-<div class="ov-lead-item">
-
-<p class="ov-lead-label">Interested Buyers</p>
-
-<h3 id="kpiInterested" class="ov-lead-number">--</h3>
-
-<p class="ov-lead-sub">High intent customers</p>
-
-</div>
-
-<div class="ov-lead-item">
-
-<p class="ov-lead-label">Finance Requests</p>
-
-<h3 id="kpiFinance" class="ov-lead-number">--</h3>
-
-<p class="ov-lead-sub">Applications submitted</p>
-
-</div>
-
-</div>
-
-</section>
-
-${window.__DASHBOARD_ACCOUNT_TYPE__ === "private" ? `
-<section
-  class="card p-4 sm:p-6"
-  aria-labelledby="privateSellerBuyerActivityTitle">
-  <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-    <div>
-      <p class="ov-eyebrow dark">Buyer activity</p>
-      <h2 id="privateSellerBuyerActivityTitle" class="text-lg font-bold text-slate-900">Recent Buyer Activity</h2>
+<div class="dealer-overview-main-grid">
+  <section class="dealer-overview-panel dealer-overview-analytics" aria-labelledby="dealerAnalyticsHeading">
+    <div class="dealer-overview-panel-heading">
+      <div>
+        <p class="dealer-overview-eyebrow">Performance trends</p>
+        <h2 id="dealerAnalyticsHeading">Marketplace analytics</h2>
+        <p>Realtime dealership engagement</p>
+      </div>
+      <div class="dealer-overview-chart-controls">
+        <div class="ov-seg" role="tablist" aria-label="Analytics metric">
+          <button type="button" class="ov-seg-btn active" data-metric="views" onclick="setOverviewMetric('views')">Views</button>
+          <button type="button" class="ov-seg-btn" data-metric="saves" onclick="setOverviewMetric('saves')">Saves</button>
+          <button type="button" class="ov-seg-btn" data-metric="enquiries" onclick="setOverviewMetric('enquiries')">Enquiries</button>
+        </div>
+        <select id="ovChartType" onchange="onOverviewChartTypeChange()" class="dashboard-select" aria-label="Chart type">
+          <option value="line" selected>Line</option><option value="bar">Bar</option><option value="donut">Donut</option>
+        </select>
+        <select id="analyticsRange" onchange="onOverviewRangeChange()" class="dashboard-select" aria-label="Reporting period">
+          <option value="7">7 Days</option><option value="30">30 Days</option><option value="90">90 Days</option>
+        </select>
+      </div>
     </div>
-    <p class="text-sm text-slate-500">Enquiries and interested buyers for your listings</p>
-  </div>
-  <div id="privateSellerBuyerActivityList" class="space-y-3" aria-live="polite">
-    <div role="status" class="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Loading recent buyer activity…</div>
-  </div>
-</section>
-` : ""}
-
-<!-- OVERVIEW GRID -->
-<div class="
-dashboard-analytics-grid
-grid
-grid-cols-1
-xl:grid-cols-2
-gap-5
-min-w-0
-">
-
-<!-- LEFT -->
-<div class="dashboard-overview-left">
-
-<!-- ANALYTICS -->
-<div class="
-card
-p-4
-md:p-6
-dashboard-chart-card
-overflow-hidden
-transform-gpu
-">
-
-<div class="
-flex
-flex-col
-lg:flex-row
-lg:items-center
-justify-between
-gap-4
-mb-8
-">
-
-<div>
-
-<h2 class="text-2xl font-bold">
-Marketplace Analytics
-</h2>
-
-<p class="text-gray-500 text-sm">
-Realtime dealership engagement
-</p>
-
-</div>
-
-<div class="ov-seg" role="tablist" aria-label="Analytics metric">
-<button type="button" class="ov-seg-btn active" data-metric="views" onclick="setOverviewMetric('views')">Views</button>
-<button type="button" class="ov-seg-btn" data-metric="saves" onclick="setOverviewMetric('saves')">Saves</button>
-<button type="button" class="ov-seg-btn" data-metric="enquiries" onclick="setOverviewMetric('enquiries')">Enquiries</button>
-</div>
-<select
-id="ovChartType"
-onchange="onOverviewChartTypeChange()"
-class="
-dashboard-select
-w-full
-sm:w-auto
-"
-aria-label="Chart type">
-<option value="line" selected>Line</option>
-<option value="bar">Bar</option>
-<option value="donut">Donut</option>
-</select>
-<select
-id="analyticsRange"
-onchange="onOverviewRangeChange()"
-class="
-dashboard-select
-w-full
-sm:w-auto
-">
-
-<option value="7">7 Days</option>
-<option value="30">30 Days</option>
-<option value="90">90 Days</option>
-
-</select>
-
-</div>
-
-<div class="ov-summary">
-    <div class="ov-summary-main">
-        <p class="ov-metric-label" id="ovSummaryLabel">Vehicle Views</p>
-        <h3 id="graphViewsTotal" class="ov-summary-number">--</h3>
-        <p class="ov-trend" id="ovTrend"></p>
+    <div class="dealer-overview-chart-summary">
+      <div><p id="ovSummaryLabel">Vehicle Views</p><strong id="graphViewsTotal">--</strong><span id="ovTrend"></span></div>
+      <span id="ovRangeLabel">Last 7 days</span>
     </div>
-    <span class="ov-range-label" id="ovRangeLabel">Last 7 days</span>
+    <div id="viewsChart" class="ov-chart"></div>
+  </section>
+
+  <section class="dealer-overview-panel dealer-overview-most-viewed" aria-labelledby="dealerMostViewedHeading">
+    <div class="dealer-overview-panel-heading">
+      <div>
+        <p class="dealer-overview-eyebrow">Inventory insights</p>
+        <h2 id="dealerMostViewedHeading">Most viewed vehicles</h2>
+        <p>Your top performing listings</p>
+      </div>
+    </div>
+    <div id="mostViewedVehicle" class="dealer-overview-ranked-list" aria-live="polite">
+      <div class="dealer-overview-loading-rows" role="status" aria-label="Loading vehicle performance">
+        <span class="skeleton-shimmer"></span><span class="skeleton-shimmer"></span><span class="skeleton-shimmer"></span>
+      </div>
+    </div>
+  </section>
 </div>
 
-<div id="viewsChart" class="ov-chart"></div></div>
-
-</div>
-
-<!-- RIGHT -->
-<div class="dashboard-overview-right">
-
-<!-- MOST VIEWED VEHICLES -->
-<div class="
-dashboard-featured-panel
-overflow-hidden
-w-full
-max-w-full
-p-4
-md:p-5
-rounded-[28px]
-backdrop-blur-xl
-transform-gpu
-">
-
-<div class="flex items-center justify-between mb-5">
-
-<div>
-
-<h2 class="text-xl font-bold">
-Most Viewed Vehicles
-</h2>
-
-<p class="text-gray-500 text-sm">
-Top performing inventory
-</p>
-
-</div>
-
-
-
-</div>
-
-<div
-id="mostViewedVehicle"
-class="space-y-3 ov-mv-list">
-
-<div class="
-flex
-justify-center
-items-center
-py-8
-">
-
-<div class="
-animate-spin
-rounded-full
-h-8
-w-8
-border-4
-border-[#E48A2F]
-border-t-transparent
-">
+<div class="dealer-overview-bottom-grid">
+  <section class="dealer-overview-panel" aria-labelledby="dealerActivityHeading">
+    <div class="dealer-overview-panel-heading">
+      <div><p class="dealer-overview-eyebrow">Buyer engagement</p><h2 id="dealerActivityHeading">Recent activity</h2></div>
+    </div>
+    <div id="activityFeedList" class="dealer-overview-activity-list" aria-live="polite">
+      <div class="dealer-overview-loading-rows" role="status" aria-label="Loading recent activity">
+        <span class="skeleton-shimmer"></span><span class="skeleton-shimmer"></span><span class="skeleton-shimmer"></span>
+      </div>
+    </div>
+  </section>
+  <section class="dealer-overview-panel" aria-labelledby="dealerNotificationsHeading">
+    <div class="dealer-overview-panel-heading">
+      <div><p class="dealer-overview-eyebrow">Updates</p><h2 id="dealerNotificationsHeading">Notifications</h2></div>
+    </div>
+    <div id="dashboardNotifications" class="dealer-overview-notifications" aria-live="polite">
+      ${renderNotificationSkeletons(3)}
+    </div>
+  </section>
 </div>
 
 </div>
 
-</div>
+`
 
-</div>
-
-</div>
-
-</div>
-
-`;
+/* During first boot, keep the account-matched skeleton visible while
+   the existing overview loaders populate their actual target elements. */
+if(window.__DASHBOARD_INITIAL_OVERVIEW_PENDING__ === window.__DASHBOARD_ACCOUNT_TYPE__){
+  const overviewMarkup = box.innerHTML;
+  box.innerHTML = `
+    <div class="dashboard-overview-staged-content">${overviewMarkup}</div>
+    ${renderAccountDashboardSkeleton(window.__DASHBOARD_ACCOUNT_TYPE__)}
+  `;
+}
 
 setTimeout(async ()=>{
 
@@ -16175,6 +16283,18 @@ err
 );
 
 }finally{
+
+const stagedOverview = box.querySelector(".dashboard-overview-staged-content");
+if(
+  window.__DASHBOARD_INITIAL_OVERVIEW_PENDING__ === window.__DASHBOARD_ACCOUNT_TYPE__ &&
+  stagedOverview
+){
+  stagedOverview.classList.add("dashboard-overview-staged-ready");
+  box.querySelector(".private-dashboard-loading-skeleton, .dealer-dashboard-loading-skeleton")?.remove();
+}
+if(window.__DASHBOARD_INITIAL_OVERVIEW_PENDING__ === window.__DASHBOARD_ACCOUNT_TYPE__){
+  window.__DASHBOARD_INITIAL_OVERVIEW_PENDING__ = null;
+}
 
 window.__DASHBOARD_REFRESHING__ =
 false;
@@ -16453,108 +16573,32 @@ if(view === "private-leads"){
   return;
 }
 
+if(view === "vehicle-interests"){
+box.innerHTML = `
+${renderDashboardPageHeading("vehicle-interests")}
+<section id="vehicleInterestsView" class="card p-5 sm:p-6" aria-label="Vehicle interests">
+  <div class="flex flex-col gap-2">
+    <h2 class="text-xl font-bold tracking-tight text-[#0A192F]">Vehicle Interests</h2>
+    <p class="text-sm text-gray-500">Customers who have requested contact about your dealership vehicles will appear here.</p>
+  </div>
+  <div id="vehicleInterestsContent" class="mt-5 min-w-0 space-y-5" aria-live="polite">
+    <p class="font-semibold text-[#0A192F]">Your vehicle interests will appear here.</p>
+  </div>
+</section>
+`;
+setTimeout(window.loadVehicleInterests,0);
+return;
+}
+
 if(view === "crm"){
+
+window.__CRM_LEAD_VIEW_HTML__ = null;
 
 box.innerHTML = `
 
-${renderDashboardPageHeading("crm")}
-
 <div id="crmView" class="space-y-4">
 
-<div
-id="crmKpiGrid"
-class="
-grid
-grid-cols-2
-md:grid-cols-3
-xl:grid-cols-6
-gap-2
-sm:gap-4
-">
-
-<div class="dashboard-kpi-card">
-
-<div
-class="dashboard-kpi-label">
-New Leads
-</div>
-
-<p
-id="crmNewLeads"
-class="dashboard-kpi-number">
-0
-</p>
-
-</div>
-
-<div class="dashboard-kpi-card">
-
-<div
-class="dashboard-kpi-label">
-Contacted
-</div>
-<p id="crmContacted" class="dashboard-kpi-number">0</p>
-</div>
-
-<div class="dashboard-kpi-card">
-
-<div
-class="dashboard-kpi-label">
-Interested
-</div>
-
-<p
-id="crmInterested"
-class="dashboard-kpi-number">
-0
-</p>
-
-</div>
-
-<div class="dashboard-kpi-card">
-
-<div
-class="dashboard-kpi-label">
-Negotiating
-</div>
-
-<p
-id="crmNegotiating"
-class="dashboard-kpi-number">
-0
-</p>
-
-</div>
-
-<div class="dashboard-kpi-card">
-
-<div
-class="dashboard-kpi-label">
-Closed
-</div>
-
-<p
-id="crmClosed"
-class="dashboard-kpi-number">
-0
-</p>
-</div>
-
-<div class="dashboard-kpi-card">
-
-<div
-class="dashboard-kpi-label">
-Notifications
-</div>
-
-<p
-id="crmNotifications"
-class="dashboard-kpi-number">
-0
-</p>
-</div>
-
-</div>
+${renderDashboardPageHeading("crm")}
 
 <div
 id="crmPipelineCard"
@@ -16626,51 +16670,59 @@ Refresh
 <button
 onclick="setCRMFilter('all')"
 class="btn btn-dark">
-All
+All <span id="crmAllFilterCount" class="crm-filter-count ml-1 opacity-80">0</span>
 </button>
 
 <button
 onclick="setCRMFilter('new')"
 class="btn btn-dark">
-New
+New <span id="crmNewFilterCount" class="crm-filter-count ml-1 opacity-80">0</span>
 </button>
 
 <button
 onclick="setCRMFilter('contacted')"
 class="btn btn-dark">
-Contacted
+Contacted <span id="crmContactedFilterCount" class="crm-filter-count ml-1 opacity-80">0</span>
 </button>
 
 <button
 onclick="setCRMFilter('interested')"
 class="btn btn-dark">
-Interested
-
-<!-- New-interest count for the Interested tab; cleared by
-     setCRMFilter('interested') acknowledgement. -->
-<span
-id="crmInterestedFilterBadge"
-class="hidden inline-flex items-center justify-center min-w-[18px] text-[10px] font-bold leading-none text-white bg-[#E48A2F] rounded-full px-1.5 py-0.5"
->
-0
-</span>
+Interested <span id="crmInterestedFilterCount" class="crm-filter-count ml-1 opacity-80">0</span>
 
 </button>
 
 <button
 onclick="setCRMFilter('negotiating')"
 class="btn btn-dark">
-Negotiating
+Negotiating <span id="crmNegotiatingFilterCount" class="crm-filter-count ml-1 opacity-80">0</span>
 </button>
 
 <button
 onclick="setCRMFilter('closed')"
 class="btn btn-dark">
-Closed
+Closed <span id="crmClosedFilterCount" class="crm-filter-count ml-1 opacity-80">0</span>
 </button>
 
 </div>
 
+</div>
+</div>
+
+<div class="crm-lead-view-toolbar">
+<label class="crm-lead-sort-control">Sort by <select id="crmLeadSort" onchange="window.setCRMLeadSort(this.value)"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Customer name (A–Z)</option></select></label>
+<span id="crmLeadViewLabel" class="crm-lead-view-label">VIEW MODE</span>
+<div class="crm-lead-view-switch" role="group" aria-labelledby="crmLeadViewLabel">
+<button type="button" class="crm-lead-view-option" data-crm-lead-view="cards" aria-label="Card View" aria-pressed="true" onclick="window.setCRMLeadViewMode('cards')">
+<svg class="crm-lead-view-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg>
+<span class="crm-lead-view-option-label">Card View</span>
+<svg class="crm-lead-view-check" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="m4.6 8.1 2.2 2.2 4.7-4.8" stroke="#092D69" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</button>
+<button type="button" class="crm-lead-view-option" data-crm-lead-view="compact" aria-label="Compact List View" aria-pressed="false" onclick="window.setCRMLeadViewMode('compact')">
+<svg class="crm-lead-view-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M7 4h10M7 10h10M7 16h10"/><circle cx="3.5" cy="4" r=".8" fill="currentColor" stroke="none"/><circle cx="3.5" cy="10" r=".8" fill="currentColor" stroke="none"/><circle cx="3.5" cy="16" r=".8" fill="currentColor" stroke="none"/></svg>
+<span class="crm-lead-view-option-label">Compact List View</span>
+<svg class="crm-lead-view-check" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="m4.6 8.1 2.2 2.2 4.7-4.8" stroke="#092D69" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</button>
 </div>
 </div>
 
@@ -16723,10 +16775,16 @@ setTimeout(async()=>{
 /* Reflect the persisted filter selection on the
    chips (UI only — see syncCRMFilterButtons). */
 window.syncCRMFilterButtons();
+window.renderCRMLeadView();
 
 await loadCRMNotifications();
 
-if(window.__CURRENT_OPEN_LEAD_ID__){
+const pendingConvertedLeadId=sessionStorage.getItem("hufaOpenCrmLeadId");
+if(pendingConvertedLeadId){
+sessionStorage.removeItem("hufaOpenCrmLeadId");
+await loadCRMLeads();
+await openLeadDetails(crmLeadRef(pendingConvertedLeadId));
+}else if(window.__CURRENT_OPEN_LEAD_ID__){
 
 await openLeadDetails(
 window.__CURRENT_OPEN_LEAD_ID__
@@ -19478,167 +19536,84 @@ border-red-500/20
 window.__CRM_FILTER__ =
 window.__CRM_FILTER__ || "all";
 
-/* ============================================================
-NEW INTEREST BADGE
-A "new interested lead" = an UNREAD crm_notifications row
-(title "New Vehicle Interest", written by createVehicleInterest)
-whose linked enquiries lead is STILL status "interested".
-Reuses the existing CRM notification system — no new tables.
+window.__CRM_LEAD_CACHE__ = window.__CRM_LEAD_CACHE__ || null;
+window.__CRM_LEAD_REQUEST_GENERATION__ =
+Number(window.__CRM_LEAD_REQUEST_GENERATION__ || 0);
+window.__CRM_LEAD_FULL_LOAD_IN_PROGRESS__ = false;
 
-The count is rendered on:
-  • the sidebar "CRM Leads" nav tab  (#crmNavBadge)
-  • the pipeline "Interested" filter chip
-    (#crmInterestedFilterBadge)
+window.bumpCRMLeadRequestGeneration = function(){
+window.__CRM_LEAD_REQUEST_GENERATION__ += 1;
+return window.__CRM_LEAD_REQUEST_GENERATION__;
+};
+
+window.invalidateCRMLeadCache = function(){
+window.bumpCRMLeadRequestGeneration();
+window.__CRM_LEAD_CACHE__ = null;
+};
+
+window.patchCRMLeadCache = function(leadId, patch, renderNow = false){
+const cache = window.__CRM_LEAD_CACHE__;
+if(!cache || !Array.isArray(cache.baseLeadList)) return false;
+let updated = false;
+cache.baseLeadList.forEach(lead=>{
+if(String(lead.id) !== String(leadId) || lead.isInterest) return;
+Object.assign(lead, patch);
+updated = true;
+});
+if(!updated) return false;
+window.bumpCRMLeadRequestGeneration();
+if(renderNow && window.loadCRMLeads){
+window.loadCRMLeads({useCache:true});
+}
+return true;
+};
+
+/* ============================================================
+VEHICLE INTEREST NOTIFICATION BADGE
+Counts unread CRM notifications only when their lead matches
+this dealership's vehicle-interest enquiry and interest record.
 ============================================================ */
 
 window.updateCRMInterestBadges = async function(){
-
 try{
-
-const { data:userData } =
-await supabase.auth.getUser();
-
-const user =
-userData?.user;
-
-if(!user) return;
-
-const { data:notifs } =
-await supabase
-.from("crm_notifications")
-.select("id,lead_id")
-.eq("dealer_id", user.id)
-.eq("is_read", false);
-
-let count = 0;
-
-if(notifs && notifs.length){
-
-const leadIds =
-[...new Set(
-notifs.map(n => n.lead_id).filter(Boolean)
-)];
-
-if(leadIds.length){
-
-const { data:leads } =
-await supabase
-.from("enquiries")
-.select("id,status")
-.in("id", leadIds);
-
-const statusById = {};
-
-(leads || []).forEach(l=>{
-statusById[l.id] = l.status;
-});
-
-count =
-notifs.filter(
-n => statusById[n.lead_id] === "interested"
-).length;
-
-}
-
-}
-
-["crmNavBadge","crmInterestedFilterBadge"]
-.forEach(id=>{
-
-const el =
-document.getElementById(id);
-
-if(!el) return;
-
-if(count > 0){
-el.textContent = count;
-el.classList.remove("hidden");
-}else{
-el.classList.add("hidden");
-}
-
-});
-
+  const badge=document.getElementById("vehicleInterestsNavBadge");
+  if(!badge) return;
+  const {data:userData,error:authError}=await supabase.auth.getUser();
+  const user=userData?.user;
+  if(authError || !user || window.__DASHBOARD_ACCOUNT_TYPE__ !== "dealer"){
+    badge.textContent="0";
+    badge.classList.add("hidden");
+    return;
+  }
+  const {data:vehicles,error:vehicleError}=await supabase
+    .from("vehicles").select("id").eq("seller_id",user.id);
+  if(vehicleError) throw vehicleError;
+  const vehicleIds=(vehicles || []).map(vehicle=>vehicle.id).filter(Boolean);
+  if(!vehicleIds.length){badge.textContent="0";badge.classList.add("hidden");return;}
+  const {data:interests,error:interestError}=await supabase
+    .from("vehicle_interest").select("buyer_id,vehicle_id,seller_id")
+    .eq("seller_id",user.id).in("vehicle_id",vehicleIds);
+  if(interestError) throw interestError;
+  const pairs=new Set((interests || []).map(interest=>`${interest.seller_id}|${interest.buyer_id}|${interest.vehicle_id}`));
+  if(!pairs.size){badge.textContent="0";badge.classList.add("hidden");return;}
+  const {data:enquiries,error:enquiryError}=await supabase
+    .from("enquiries").select("id,user_id,seller_id,vehicle_id")
+    .eq("seller_id",user.id).eq("lead_source","vehicle_interest").in("vehicle_id",vehicleIds);
+  if(enquiryError) throw enquiryError;
+  const leadIds=(enquiries || []).filter(enquiry=>pairs.has(`${enquiry.seller_id}|${enquiry.user_id}|${enquiry.vehicle_id}`)).map(enquiry=>enquiry.id).filter(Boolean);
+  let count=0;
+  if(leadIds.length){
+    const {count:unreadCount,error:notificationError}=await supabase
+      .from("crm_notifications").select("id",{count:"exact",head:true})
+      .eq("dealer_id",user.id).eq("is_read",false).in("lead_id",leadIds);
+    if(notificationError) throw notificationError;
+    count=unreadCount || 0;
+  }
+  badge.textContent=String(count);
+  badge.classList.toggle("hidden",count < 1);
 }catch(err){
-
-console.warn(
-"Interest badge update skipped:",
-err
-);
-
+  console.warn("Vehicle-interest notification count could not be loaded:",err);
 }
-
-};
-
-/* Acknowledge: dealer opened the Interested tab — mark the
-   matching unread new-interest notifications as read so the
-   badges clear. Same is_read write the existing per-item
-   "Read" button uses. */
-
-window.acknowledgeInterestedNotifications =
-async function(){
-
-try{
-
-const { data:userData } =
-await supabase.auth.getUser();
-
-const user =
-userData?.user;
-
-if(!user) return;
-
-const { data:notifs } =
-await supabase
-.from("crm_notifications")
-.select("id,lead_id")
-.eq("dealer_id", user.id)
-.eq("is_read", false);
-
-if(!notifs || !notifs.length) return;
-
-const leadIds =
-[...new Set(
-notifs.map(n => n.lead_id).filter(Boolean)
-)];
-
-if(!leadIds.length) return;
-
-const { data:leads } =
-await supabase
-.from("enquiries")
-.select("id,status")
-.in("id", leadIds);
-
-const statusById = {};
-
-(leads || []).forEach(l=>{
-statusById[l.id] = l.status;
-});
-
-const ids =
-notifs
-.filter(
-n => statusById[n.lead_id] === "interested"
-)
-.map(n => n.id);
-
-if(!ids.length) return;
-
-await supabase
-.from("crm_notifications")
-.update({ is_read:true })
-.in("id", ids);
-
-}catch(err){
-
-console.warn(
-"Acknowledge interested notifications skipped:",
-err
-);
-
-}
-
 };
 
 /* UI ONLY: keep the active filter chip highlighted.
@@ -19667,31 +19642,33 @@ btn.getAttribute("onclick") === `setCRMFilter('${status}')`
 
 window.setCRMFilter = function(status){
 
+if(!["all", "new", "contacted", "interested", "negotiating", "closed"].includes(status)) return;
+
 window.__CRM_FILTER__ = status;
 
 /* Sync the highlighted chip (presentation only). */
 window.syncCRMFilterButtons();
 
-if(status === "interested"){
-
-/* Dealer is viewing the Interested tab — acknowledge the
-   new-interest CRM notifications so the badge clears,
-   then reload (which also refreshes the badges). */
-window.acknowledgeInterestedNotifications()
-.then(()=> window.loadCRMLeads());
-
-return;
-
+/* Filter the cached deduplicated pipeline immediately. If the first
+   full load has not completed yet, loadCRMLeads falls back to fetching. */
+if(
+window.__CRM_LEAD_CACHE__?.baseLeadList ||
+!window.__CRM_LEAD_FULL_LOAD_IN_PROGRESS__
+){
+window.loadCRMLeads({useCache:true});
 }
-
-window.loadCRMLeads();
 
 };
 
 function renderCRMLeadTemperature(lead){
 
+const allowedValues = ["", "cold", "warm", "hot"];
 const value =
-lead?.lead_temperature || "";
+allowedValues.includes(lead?.lead_temperature)
+? lead.lead_temperature
+: "";
+const safeLeadId =
+escapeHtmlAttr(JSON.stringify(String(lead?.id ?? "")));
 
 const isPersistedEnquiry =
 !!lead?.id && !lead?.isInterest;
@@ -19712,12 +19689,12 @@ return `
 <div class="crm-temperature-field">
 <span class="crm-temperature-caption">LEAD TEMPERATURE · CHANGE CLASSIFICATION</span>
 <select
-class="${className}"
-data-crm-temperature-lead="${lead.id}"
-data-current-value="${value}"
+class="${escapeHtmlAttr(className)}"
+data-crm-temperature-lead="${escapeHtmlAttr(lead.id)}"
+data-current-value="${escapeHtmlAttr(value)}"
 aria-label="Lead temperature"
 title="Change lead temperature"
-onchange="window.updateLeadTemperature('${lead.id}', this.value, this)"
+onchange="window.updateLeadTemperature(${safeLeadId}, this.value, this)"
 >
 <option value="" ${value === "" ? "selected" : ""}>Unclassified</option>
 <option value="cold" ${value === "cold" ? "selected" : ""}>Cold Lead</option>
@@ -19730,6 +19707,7 @@ onchange="window.updateLeadTemperature('${lead.id}', this.value, this)"
 }
 
 window.updateLeadTemperature = async function(leadId, value, control){
+const leadRef=parseCRMLeadRef(leadId);
 
 const allowedValues = ["", "cold", "warm", "hot"];
 
@@ -19761,10 +19739,10 @@ if(authError || !userData?.user?.id){
 
 const { data:savedLead, error } =
 await supabase
-.from("enquiries")
+.from(leadRef.type === "crm" ? "crm_leads" : "enquiries")
 .update({ lead_temperature: nextValue })
-.eq("id", leadId)
-.eq("seller_id", userData.user.id)
+.eq("id", leadRef.id)
+.eq(leadRef.type === "crm" ? "dealer_id" : "seller_id", userData.user.id)
 .select("id,lead_temperature")
 .maybeSingle();
 
@@ -19777,6 +19755,7 @@ if(!savedLead){
 }
 
 const savedValue = savedLead.lead_temperature || "";
+window.patchCRMLeadCache(leadId, {lead_temperature:savedValue});
 
 document
 .querySelectorAll("[data-crm-temperature-lead]")
@@ -19822,112 +19801,331 @@ if(control){
 
 };
 
-window.loadCRMLeads = async function(){
+window.getCRMLeadViewMode = function(){
+try{
+return localStorage.getItem("hufa_dealer_crm_lead_view") === "compact"
+? "compact"
+: "cards";
+}catch(_){
+return "cards";
+}
+};
+
+window.renderCRMLeadView = function(){
+const table = document.getElementById("crmLeadTable");
+const mode = window.getCRMLeadViewMode();
+
+if(table){
+table.dataset.viewMode = mode;
+const markup = window.__CRM_LEAD_VIEW_HTML__?.[mode];
+if(typeof markup === "string"){
+table.innerHTML = markup;
+}
+}
+
+document.querySelectorAll("[data-crm-lead-view]").forEach(button=>{
+const active = button.dataset.crmLeadView === mode;
+button.setAttribute("aria-pressed", String(active));
+button.classList.toggle("active", active);
+});
+};
+
+window.getCRMLeadSort = function(){
+try{return localStorage.getItem("hufa_dealer_crm_lead_sort") || "newest";}catch(_){return "newest";}
+};
+window.setCRMLeadSort = function(sort){
+if(!["newest","oldest","name"].includes(sort)) return;
+try{localStorage.setItem("hufa_dealer_crm_lead_sort",sort);}catch(_){}
+window.loadCRMLeads({useCache:true});
+};
+
+window.setCRMLeadViewMode = function(mode){
+if(mode !== "cards" && mode !== "compact") return;
+try{
+localStorage.setItem("hufa_dealer_crm_lead_view", mode);
+}catch(_){}
+window.renderCRMLeadView();
+};
+
+function resolveConvertedCRMLeadPreviews(leads,messages,attachments,dealerId,{messageLookupFailed=false,attachmentLookupFailed=false}={}){
+  const previews=new Map();
+  const messagesByConversation=new Map();
+  (messages || []).forEach(message=>{
+    const conversationId=String(message?.conversation_id ?? "");
+    if(!messagesByConversation.has(conversationId)) messagesByConversation.set(conversationId,[]);
+    messagesByConversation.get(conversationId).push(message);
+  });
+  const attachmentsByMessage=new Map();
+  (attachments || []).forEach(file=>{
+    const messageId=String(file?.message_id ?? "");
+    if(!attachmentsByMessage.has(messageId)) attachmentsByMessage.set(messageId,[]);
+    attachmentsByMessage.get(messageId).push(file);
+  });
+  (leads || []).forEach(lead=>{
+    const unavailable={message:"Message preview unavailable",preview_created_at:null,preview_state:"unavailable",preview_message_id:null,preview_messages:[],preview_message_ids:[]};
+    const leadId=String(lead?.id ?? "");
+    if(!leadId || !lead?.conversation_id || !lead?.vehicle_id || !lead?.buyer_id || !dealerId || messageLookupFailed){
+      previews.set(leadId,unavailable);
+      return;
+    }
+
+    const matchingMessages=(messagesByConversation.get(String(lead.conversation_id)) || []).filter(message=>
+      String(message.conversation_id) === String(lead.conversation_id) &&
+      String(message.vehicle_id) === String(lead.vehicle_id) &&
+      ((String(message.sender_id) === String(dealerId) && String(message.receiver_id) === String(lead.buyer_id)) ||
+       (String(message.sender_id) === String(lead.buyer_id) && String(message.receiver_id) === String(dealerId)))
+    );
+    if(!matchingMessages.length){
+      previews.set(leadId,{message:"No messages yet",preview_created_at:null,preview_state:"empty",preview_message_id:null,preview_messages:[],preview_message_ids:[]});
+      return;
+    }
+
+    const chronologicalMessages=matchingMessages
+      .map(message=>({message,timestamp:new Date(message.created_at || "").getTime()}))
+      .filter(item=>Number.isFinite(item.timestamp))
+      .sort((a,b)=>a.timestamp-b.timestamp)
+      .map(item=>item.message);
+    if(!chronologicalMessages.length){
+      previews.set(leadId,unavailable);
+      return;
+    }
+
+    const recentMessages=chronologicalMessages.slice(-3).map(message=>{
+      const files=attachmentsByMessage.get(String(message.id)) || [];
+      const text=String(message.message || "").trim();
+      let previewMessage=text;
+      let previewState="message";
+      if(!text && attachmentLookupFailed){
+        previewMessage="Message preview unavailable";
+        previewState="unavailable";
+      }else if(!text && files.length){
+        if(files.length > 1){
+          previewMessage=`${files.length} attachments`;
+        }else{
+          const file=files[0];
+          const kind=String(file.file_type || "").startsWith("image/") ? "Image attachment" : "Attachment";
+          previewMessage=file.file_name ? `${kind}: ${file.file_name}` : kind;
+        }
+        previewState="attachment";
+      }else if(!text){
+        previewMessage="Message has no text";
+        previewState="empty-text";
+      }
+      return {
+        id:message.id,
+        sender:String(message.sender_id) === String(dealerId) ? "Dealership" : "Prospective Customer",
+        message:previewMessage,
+        created_at:message.created_at,
+        state:previewState
+      };
+    });
+    const latest=chronologicalMessages[chronologicalMessages.length-1];
+    const latestPreview=recentMessages[recentMessages.length-1];
+    previews.set(leadId,{
+      message:latestPreview.message,
+      preview_created_at:latest.created_at,
+      preview_state:latestPreview.state,
+      preview_message_id:latest.id,
+      preview_messages:recentMessages,
+      preview_message_ids:recentMessages.map(message=>message.id).filter(Boolean)
+    });
+  });
+  return previews;
+}
+
+async function loadConvertedCRMLeadPreviews(leads,dealerId){
+  const convertedLeads=leads || [];
+  const conversationIds=[...new Set(convertedLeads.map(lead=>lead.conversation_id).filter(Boolean).map(String))];
+  let conversationMessages=[];
+  let messageLookupFailed=false;
+  if(conversationIds.length){
+    const {data:messages,error:messageError}=await supabase
+      .from("messages")
+      .select("id,conversation_id,vehicle_id,sender_id,receiver_id,message,created_at")
+      .in("conversation_id",conversationIds);
+    if(messageError){
+      messageLookupFailed=true;
+      console.error("Converted CRM lead previews could not be loaded:",messageError);
+    }else{
+      conversationMessages=messages || [];
+    }
+  }
+
+  const initialPreviews=resolveConvertedCRMLeadPreviews(convertedLeads,conversationMessages,[],dealerId,{messageLookupFailed});
+  const latestMessageIds=[...new Set([...initialPreviews.values()].flatMap(preview=>preview.preview_message_ids || []).filter(Boolean).map(String))];
+  let previewAttachments=[];
+  let attachmentLookupFailed=false;
+  if(latestMessageIds.length){
+    const {data:attachments,error:attachmentError}=await supabase
+      .from("message_attachments")
+      .select("id,message_id,file_name,file_type")
+      .in("message_id",latestMessageIds);
+    if(attachmentError){
+      attachmentLookupFailed=true;
+      console.error("Converted CRM lead preview attachments could not be loaded:",attachmentError);
+    }else{
+      previewAttachments=attachments || [];
+    }
+  }
+  return resolveConvertedCRMLeadPreviews(convertedLeads,conversationMessages,previewAttachments,dealerId,{messageLookupFailed,attachmentLookupFailed});
+}
+
+function crmVehicleDisplayName(vehicle){
+  return [vehicle?.year,vehicle?.make,vehicle?.model].filter(value=>value !== null && value !== undefined && String(value).trim()).join(" ");
+}
+
+async function getInterestedCustomerContact(interestId){
+if(!interestId) return {data:null,error:new Error("Missing vehicle-interest ID")};
+try{
+  const {data,error}=await supabase.rpc("get_interested_customer_contact",{
+    p_interest_id:interestId
+  });
+  if(error) return {data:null,error};
+  const record=Array.isArray(data) ? data[0] : data;
+  if(!record || typeof record !== "object") return {data:null,error:null};
+  return {
+    data:{
+      name:String(record.name || record.first_name || record.customer_name || "").trim(),
+      surname:String(record.surname || record.last_name || record.customer_surname || "").trim(),
+      email:String(record.email || record.customer_email || "").trim(),
+      phone:String(record.phone || record.customer_phone || "").trim()
+    },
+    error:null
+  };
+}catch(error){
+  return {data:null,error};
+}
+}
+
+window.loadCRMLeads = async function(options = {}){
 
 const table =
 document.getElementById("crmLeadTable");
 
 if(!table) return;
 
+const cachedData =
+options?.useCache === true &&
+window.__CRM_LEAD_CACHE__?.baseLeadList
+? window.__CRM_LEAD_CACHE__
+: null;
+const useCache = !!cachedData;
+const requestGeneration = useCache
+? window.__CRM_LEAD_REQUEST_GENERATION__
+: window.bumpCRMLeadRequestGeneration();
+if(!useCache){
+window.__CRM_LEAD_FULL_LOAD_IN_PROGRESS__ = requestGeneration;
+}
+
+if(!useCache){
+window.__CRM_LEAD_VIEW_HTML__ = null;
+document.getElementById("crmView")?.classList.remove("crm-profile-open");
+}
+
+let leads = [];
+let convertedCrmLeads = [];
+let crmTasks = [];
+let sellerVehicles = [];
+let uniqueLeadList = [];
+let user = null;
+
+if(useCache){
+leads = cachedData.rawLeads || [];
+convertedCrmLeads = cachedData.convertedCrmLeads || [];
+crmTasks = cachedData.crmTasks || [];
+sellerVehicles = cachedData.sellerVehicles || [];
+uniqueLeadList = cachedData.baseLeadList.map(lead=>({...lead}));
+}else{
+
 const { data:userData } =
 await supabase.auth.getUser();
 
-if(!userData?.user) return;
+if(!userData?.user){
+if(window.__CRM_LEAD_FULL_LOAD_IN_PROGRESS__ === requestGeneration){
+window.__CRM_LEAD_FULL_LOAD_IN_PROGRESS__ = false;
+}
+return;
+}
 
-const user = userData.user;
+user = userData.user;
+window.__CRM_AUTHENTICATED_DEALER_ID__ = String(user.id);
 
-const { data:leads } =
+const { data:fetchedLeads } =
 await supabase
 .from("enquiries")
 .select("*")
 .eq("seller_id", user.id)
 .order("created_at",{ascending:false});
+leads = (fetchedLeads || []).filter(enquiry => enquiry.lead_source !== "vehicle_interest");
 
-const { data:crmTasks } =
-await supabase
-.from("crm_tasks")
-.select("*");
+const { data:convertedLeads, error:convertedLeadError } = await supabase
+  .from("crm_leads").select("*").eq("dealer_id", user.id)
+  .order("created_at",{ascending:false});
+if(convertedLeadError){
+  console.error("Converted CRM leads could not be loaded:",convertedLeadError);
+  convertedCrmLeads=[];
+}else{
+  const rawConvertedLeads=(convertedLeads || []).filter(lead => lead.lead_source !== "vehicle_interest");
+  const messagePreviews=await loadConvertedCRMLeadPreviews(rawConvertedLeads,user.id);
+  convertedCrmLeads=rawConvertedLeads.map(lead=>({
+    ...lead,
+    id:crmLeadRef(lead.id),
+    crm_lead_id:lead.id,
+    lead_type:"crm",
+    status:lead.status || "new",
+    name:lead.name || lead.buyer_name || "",
+    surname:lead.surname || lead.buyer_surname || "",
+    email:lead.email || lead.buyer_email || "",
+    phone:lead.phone || lead.buyer_phone || "",
+    ...(messagePreviews.get(String(lead.id)) || {message:"Message preview unavailable",preview_created_at:null,preview_state:"unavailable"}),
+    vehicle_title:lead.vehicle_title || "Vehicle conversation"
+  }));
+}
 
-/* =========================================
-VEHICLE INTEREST LEADS
-Real "Interested" actions from the Vehicle
-Details page (vehicle_interest table) are
-merged into this existing CRM lead list so
-the existing Interested tab/count reflects them.
-========================================= */
-
-const { data:sellerVehicles } =
+const { data:fetchedSellerVehicles } =
 await supabase
 .from("vehicles")
 .select("id,make,model,year")
 .eq("seller_id", user.id);
+sellerVehicles = fetchedSellerVehicles || [];
 
-const sellerVehicleIds =
-(sellerVehicles || [])
-.map(v => v?.id)
-.filter(Boolean);
-
-let interestLeads = [];
-
-if(sellerVehicleIds.length){
-
-const { data:interests } =
-await supabase
-.from("vehicle_interest")
-.select("*")
-.in("vehicle_id", sellerVehicleIds)
-.order("created_at",{ascending:false});
-
-const vehicleMap =
-new Map(
-(sellerVehicles || []).map(v => [v.id, v])
-);
-
-interestLeads =
-(interests || []).map(interest => {
-
-const veh =
-vehicleMap.get(interest.vehicle_id);
-
-const vehicleLabel =
-veh
-? [veh.year, veh.make, veh.model]
-.filter(Boolean)
-.join(" ")
-: "your vehicle";
-
-return {
-
-id: interest.id,
-
-name:
-interest.buyer_name ||
-"Interested Buyer",
-
-email:
-interest.buyer_email || "",
-
-phone:
-interest.buyer_phone || "",
-
-status: "interested",
-
-message:
-`Expressed interest in ${vehicleLabel}.`,
-
-created_at: interest.created_at,
-
-enquiryCount: 1,
-
-vehicleCount: 1,
-
-isInterest: true
-
-};
-
+/* Converted leads may reference a vehicle outside the seller-filtered list.
+   Reuse sellerVehicles where possible and fetch the remaining linked IDs in
+   one batch so each conversation card can show its actual vehicle. */
+const sellerVehicleMap=new Map((sellerVehicles || []).map(vehicle=>[String(vehicle.id),vehicle]));
+const missingConvertedVehicleIds=[...new Set((convertedCrmLeads || [])
+  .map(lead=>lead.vehicle_id)
+  .filter(vehicleId=>vehicleId && !sellerVehicleMap.has(String(vehicleId)))
+  .map(String))];
+let convertedVehicleMap=new Map(sellerVehicleMap);
+if(missingConvertedVehicleIds.length){
+  const {data:convertedVehicles,error:convertedVehiclesError}=await supabase
+    .from("vehicles")
+    .select("id,make,model,year")
+    .in("id",missingConvertedVehicleIds);
+  if(convertedVehiclesError){
+    console.error("Converted CRM lead vehicle details could not be loaded:",convertedVehiclesError);
+  }else{
+    (convertedVehicles || []).forEach(vehicle=>convertedVehicleMap.set(String(vehicle.id),vehicle));
+  }
+}
+convertedCrmLeads=(convertedCrmLeads || []).map(lead=>{
+  const vehicle=convertedVehicleMap.get(String(lead.vehicle_id));
+  const actualVehicleName=crmVehicleDisplayName(vehicle);
+  const existingTitle=String(lead.vehicle_title || "").trim();
+  return {
+    ...lead,
+    vehicle_title:actualVehicleName || (existingTitle && existingTitle !== "Vehicle conversation" ? existingTitle : "Vehicle details unavailable")
+  };
 });
 
-}
+const { data:fetchedTasks } =
+await supabase
+.from("crm_tasks")
+.select("*");
+crmTasks = fetchedTasks || [];
+
+/* Vehicle-interest requests are displayed in their separate dashboard view. */
 
 /* Helper: identity key used by the existing dedupe logic */
 function leadIdentityKey(lead){
@@ -19966,86 +20164,8 @@ uniqueLeadMap.set(key, lead);
 
 });
 
-let uniqueLeadList =
+uniqueLeadList =
 Array.from(uniqueLeadMap.values());
-
-/* =========================================
-MERGE VEHICLE INTEREST LEADS
-Appended after enquiry dedupe; skip any whose
-identity already exists as an enquiry lead.
-========================================= */
-
-uniqueLeadList =
-uniqueLeadList.concat(
-interestLeads.filter(interest => {
-
-const key =
-leadIdentityKey(interest);
-
-if(uniqueLeadMap.has(key)) return false;
-
-uniqueLeadMap.set(key, interest);
-
-return true;
-
-})
-);
-
-const crmSearchValue =
-(
-document.getElementById("crmLeadSearch")
-?.value || ""
-)
-.toLowerCase()
-.trim();
-
-if(crmSearchValue){
-
-uniqueLeadList =
-uniqueLeadList.filter(lead => {
-
-return (
-
-(lead.name || "")
-.toLowerCase()
-.includes(crmSearchValue)
-
-||
-
-(lead.email || "")
-.toLowerCase()
-.includes(crmSearchValue)
-
-||
-
-(lead.phone || "")
-.toLowerCase()
-.includes(crmSearchValue)
-
-||
-
-(lead.status || "new")
-.toLowerCase()
-.includes(crmSearchValue)
-
-);
-
-});
-
-}
-
-const activeFilter =
-window.__CRM_FILTER__ || "all";
-
-if(activeFilter !== "all"){
-
-uniqueLeadList =
-uniqueLeadList.filter(
-lead =>
-(lead.status || "new") === activeFilter
-);
-
-}
 
 const enquiryCounts = {};
 
@@ -20093,6 +20213,15 @@ return itemKey === key;
 
 lead.vehicleCount =
 new Set(leadVehicles).size;
+
+const leadMainVehicle =
+(sellerVehicles || []).find(item => item.id === lead.vehicle_id);
+lead.mainVehicleLabel =
+leadMainVehicle
+? [leadMainVehicle.year, leadMainVehicle.make, leadMainVehicle.model]
+.filter(Boolean)
+.join(" ")
+: "";
 
 /* LAST CONTACT DATE */
 
@@ -20160,53 +20289,118 @@ lead.followUpClass =
 
 }
 
-/* FRESH VEHICLE INTEREST — make sure the dealer knows
-   they still need to reach out when no follow-up task
-   has been created for this lead yet. */
-if(
-  !lead.followUpLabel &&
-  (lead.isInterest || lead.lead_source === "vehicle_interest")
-){
+});
 
-lead.followUpLabel = "Action Needed — New Interest";
-lead.followUpClass =
-"bg-orange-50 text-orange-700 border border-orange-200";
+/* Converted conversations retain crm_leads.id as a typed CRM identity.
+   They are appended separately and are never deduplicated against enquiries
+   by contact or vehicle because each conversation has its own conversion. */
+uniqueLeadList = uniqueLeadList.concat(convertedCrmLeads);
 
 }
 
+/* Keep older in-memory cache entries from reintroducing interest records. */
+uniqueLeadList=uniqueLeadList.filter(lead=>
+  lead.lead_source !== "vehicle_interest" && !lead.isInterest
+);
+
+if(!useCache){
+if(requestGeneration !== window.__CRM_LEAD_REQUEST_GENERATION__){
+if(window.__CRM_LEAD_FULL_LOAD_IN_PROGRESS__ === requestGeneration){
+window.__CRM_LEAD_FULL_LOAD_IN_PROGRESS__ = false;
+}
+return;
+}
+window.__CRM_LEAD_CACHE__ = {
+ownerId:user?.id || null,
+baseLeadList:uniqueLeadList.map(lead=>({...lead})),
+rawLeads:leads,
+convertedCrmLeads,
+crmTasks,
+sellerVehicles,
+rawEnquiryCount:leads.length,
+unreadCount:null
+};
+}
+
+/* enquiries.created_at and crm_leads.created_at are the creation times for
+   their respective CRM records. Sort the merged collection on fresh and
+   cached loads, keeping unknown dates after every valid timestamp. */
+const crmSort=window.getCRMLeadSort();
+uniqueLeadList.sort((a,b)=>{
+  if(crmSort === "name"){
+    return `${a.name||""} ${a.surname||""}`.trim().localeCompare(`${b.name||""} ${b.surname||""}`.trim(),undefined,{sensitivity:"base"});
+  }
+  const timestamp = value => {
+    if(value === null || value === undefined || value === "") return null;
+    const parsed = new Date(value).getTime();
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+  const aCreatedAt=timestamp(a.created_at);
+  const bCreatedAt=timestamp(b.created_at);
+  if(aCreatedAt === null && bCreatedAt === null) return 0;
+  if(aCreatedAt === null) return 1;
+  if(bCreatedAt === null) return -1;
+  return crmSort === "oldest" ? aCreatedAt-bCreatedAt : bCreatedAt-aCreatedAt;
+});
+const sortControl=document.getElementById("crmLeadSort");
+if(sortControl) sortControl.value=crmSort;
+
+const baseLeadList = uniqueLeadList;
+const crmSearchValue =
+(document.getElementById("crmLeadSearch")?.value || "")
+.toLowerCase()
+.trim();
+const searchMatchedLeadList = crmSearchValue
+? baseLeadList.filter(lead =>
+(lead.name || "").toLowerCase().includes(crmSearchValue) ||
+(lead.email || "").toLowerCase().includes(crmSearchValue) ||
+(lead.phone || "").toLowerCase().includes(crmSearchValue) ||
+(lead.status || "new").toLowerCase().includes(crmSearchValue)
+)
+: baseLeadList.slice();
+
+const countLeadStatuses = list => {
+const counts = {new:0, contacted:0, interested:0, negotiating:0, closed:0};
+list.forEach(lead=>{
+const status = lead.status || "new";
+if(Object.prototype.hasOwnProperty.call(counts, status)) counts[status] += 1;
+});
+return counts;
+};
+
+const globalCounts = countLeadStatuses(baseLeadList);
+const filterCounts = countLeadStatuses(searchMatchedLeadList);
+const activeFilter = window.__CRM_FILTER__ || "all";
+uniqueLeadList = activeFilter === "all"
+? searchMatchedLeadList
+: searchMatchedLeadList.filter(lead => (lead.status || "new") === activeFilter);
+const closedCount = globalCounts.closed;
+const conversionRate = baseLeadList.length
+? Math.round((closedCount / baseLeadList.length) * 100)
+: 0;
+
+[
+  ["crmNewLeads", globalCounts.new],
+  ["crmContacted", globalCounts.contacted],
+  ["crmInterested", globalCounts.interested],
+  ["crmNegotiating", globalCounts.negotiating],
+  ["crmClosed", globalCounts.closed]
+].forEach(([id,value])=>{
+const el = document.getElementById(id);
+if(el) el.textContent = String(value);
 });
 
-const newCount =
-uniqueLeadList.filter(
-x => !x.status || x.status === "new"
-).length;
-
-const contactedCount =
-uniqueLeadList.filter(
-x => x.status === "contacted"
-).length;
-
-const interestedCount =
-uniqueLeadList.filter(
-x => x.status === "interested"
-).length;
-
-const negotiatingCount =
-uniqueLeadList.filter(
-x => x.status === "negotiating"
-).length;
-
-const closedCount =
-uniqueLeadList.filter(
-x => x.status === "closed"
-).length;
-
-const conversionRate =
-(leads || []).length
-? Math.round(
-(closedCount / leads.length) * 100
-)
-: 0;
+[
+  ["crmAllFilterCount", searchMatchedLeadList.length],
+  ["crmNewFilterCount", filterCounts.new],
+  ["crmContactedFilterCount", filterCounts.contacted],
+  ["crmInterestedFilterCount", filterCounts.interested],
+  ["crmNegotiatingFilterCount", filterCounts.negotiating],
+  ["crmClosedFilterCount", filterCounts.closed]
+].forEach(([id,value])=>{
+const el = document.getElementById(id);
+if(el) el.textContent = String(value);
+});
 
 const leadCounter =
 document.getElementById(
@@ -20218,31 +20412,24 @@ leadCounter.innerText =
 `(${uniqueLeadList.length})`;
 }
 
-[
-  ["crmNewLeads", newCount],
-  ["crmContacted", contactedCount],
-  ["crmInterested", interestedCount],
-  ["crmNegotiating", negotiatingCount],
-  ["crmClosed", closedCount]
-].forEach(([id,value])=>{
-
-  const el = document.getElementById(id);
-
-  if(el){
-    el.textContent = value || 0;
-  }
-
-});
-
-const { count:notifCount } =
-await supabase
+let notifCount = null;
+if(!useCache){
+const { count } = await supabase
 .from("crm_notifications")
-.select("*",{
-  count:"exact",
-  head:true
-})
+.select("*",{count:"exact",head:true})
 .eq("dealer_id", user.id)
 .eq("is_read", false);
+notifCount = count || 0;
+if(requestGeneration !== window.__CRM_LEAD_REQUEST_GENERATION__){
+if(window.__CRM_LEAD_FULL_LOAD_IN_PROGRESS__ === requestGeneration){
+window.__CRM_LEAD_FULL_LOAD_IN_PROGRESS__ = false;
+}
+return;
+}
+if(window.__CRM_LEAD_CACHE__?.ownerId === user.id){
+window.__CRM_LEAD_CACHE__.unreadCount = notifCount;
+}
+}
 
 const crmConversion =
 document.getElementById("crmConversion");
@@ -20255,53 +20442,14 @@ conversionRate + "%";
 const crmNotifications =
 document.getElementById("crmNotifications");
 
-if(crmNotifications){
+if(crmNotifications && !useCache){
   crmNotifications.innerText =
   notifCount || 0;
 }
 
 /* Refresh the new-interest badges (sidebar CRM Leads tab +
    Interested filter chip) — runs whenever CRM Leads loads. */
-window.updateCRMInterestBadges();
-
-if(
-(!leads || !leads.length) &&
-!interestLeads.length
-){
-
-table.innerHTML = `
-<div class="
-rounded-[18px]
-border
-border-dashed
-border-slate-300
-bg-slate-50
-p-8
-text-center
-">
-
-<h3 class="
-text-lg
-font-bold
-text-[#0A192F]
-mb-2
-">
-No Leads Yet
-</h3>
-
-<p class="text-sm text-gray-500">
-Customer enquiries from your vehicles will appear here.
-</p>
-
-</div>
-`;
-
-return;
-}
-
-if(!table){
-  return;
-}
+if(!useCache) window.updateCRMInterestBadges();
 
 
 const searchBox =
@@ -20327,7 +20475,12 @@ window.__crmSearchTimer
 window.__crmSearchTimer =
 setTimeout(()=>{
 
-window.loadCRMLeads();
+if(
+window.__CRM_LEAD_CACHE__?.baseLeadList ||
+!window.__CRM_LEAD_FULL_LOAD_IN_PROGRESS__
+){
+window.loadCRMLeads({useCache:true});
+}
 
 },150);
 
@@ -20336,15 +20489,27 @@ window.loadCRMLeads();
 
 }
 
-table.innerHTML = uniqueLeadList.map(l => {
+if(!baseLeadList.length){
+window.__CRM_LEAD_VIEW_HTML__ = null;
+table.innerHTML = `
+<div class="rounded-[18px] border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
+<h3 class="text-lg font-bold text-[#0A192F] mb-2">No Leads Yet</h3>
+<p class="text-sm text-gray-500">Customer enquiries from your vehicles will appear here.</p>
+</div>`;
+if(!useCache && window.__CRM_LEAD_FULL_LOAD_IN_PROGRESS__ === requestGeneration){
+window.__CRM_LEAD_FULL_LOAD_IN_PROGRESS__ = false;
+}
+return;
+}
+
+const cardMarkup = uniqueLeadList.map(l => {
 
 const isInt =
 (l.isInterest ||
  l.lead_source === "vehicle_interest");
 
 const openable =
-(!l.isInterest) ||
-l.lead_source === "vehicle_interest";
+!l.isInterest || !!(l.interest_enquiry_id || l.crm_enquiry_id);
 
 const firstName =
 (l.name || "").trim();
@@ -20357,35 +20522,48 @@ const initials =
 .toUpperCase()
 || (firstName.charAt(0) || "U").toUpperCase();
 
-const vehicleLabel =
-isInt && l.vehicle_title
-? l.vehicle_title
-: `${l.vehicleCount || 1} Vehicle${(l.vehicleCount || 1) === 1 ? "" : "s"}`;
+const safeLeadId =
+escapeHtmlAttr(JSON.stringify(String(l.id ?? "")));
+const safeStatus =
+String(l.status || "new");
+const safeStatusClass =
+safeStatus.toLowerCase().replace(/[^a-z0-9_-]/g, "") || "new";
+const safePhoneDigits =
+String(l.phone || "").replace(/\D/g, "");
 
-const enquiryLabel =
+const isMessageLead = l.lead_type === "crm";
+const vehicleLabel = isMessageLead
+? (l.vehicle_title || "Vehicle details unavailable")
+: isInt && l.vehicle_title
+  ? l.vehicle_title
+  : `${l.vehicleCount || 1} Vehicle${(l.vehicleCount || 1) === 1 ? "" : "s"}`;
+const enquiryLabel = isMessageLead ? "Conversation" :
 `${l.enquiryCount || 1} Enquir${(l.enquiryCount || 1) === 1 ? "y" : "ies"}`;
+const messagePreviewDate = l.preview_created_at ? formatSATime(l.preview_created_at) : "";
+const interestDate=l.interest_created_at ? formatSATime(l.interest_created_at) : "Date unavailable";
+const contactPreferenceLabels={message:"Message through HUFA",whatsapp:"WhatsApp",email:"Email",call:"Call"};
 
 return `
 
-<div class="crm2-card">
+<div class="crm2-card" role="link" tabindex="0" onclick="if(!event.target.closest('a,button'))openCRMLeadProfile(${safeLeadId})" onkeydown="if((event.key==='Enter'||event.key===' ')&&event.target===this){event.preventDefault();openCRMLeadProfile(${safeLeadId})}">
 
 <div class="crm2-id">
 
-<div class="crm2-avatar">${initials}</div>
+<div class="crm2-avatar">${escapeHtmlAttr(initials)}</div>
 
 <div class="crm2-idmeta">
 
-<h3 class="crm2-name">${l.name || "Unknown"}${l.surname ? ` ${l.surname}` : ""}</h3>
+<h3 class="crm2-name">${escapeHtmlAttr(l.name || "Unknown")}${l.surname ? ` ${escapeHtmlAttr(l.surname)}` : ""}</h3>
 
-<p class="crm2-sub">Potential Buyer${isInt ? ` &middot; <span class="crm2-hot">Vehicle Interest</span>` : ""}</p>
+<p class="crm2-sub">${isMessageLead ? `<span class="crm-from-messages">From Messages</span> Message Lead` : `Potential Buyer${isInt ? ` &middot; <span class="crm2-hot">Vehicle Interest</span>` : ""}`}</p>
 
-<p class="crm2-contact">${l.email ? `<a href="mailto:${l.email}">${l.email}</a>` : "No email on record"}${l.phone ? ` &middot; ${l.phone}` : ""}</p>
-
-</div>
+<p class="crm2-contact">${l.email ? `<a href="mailto:${escapeHtmlAttr(l.email)}">${escapeHtmlAttr(l.email)}</a>` : "No email on record"}${l.phone ? ` &middot; ${escapeHtmlAttr(l.phone)}` : ""}</p>
 
 </div>
 
-<span class="crm2-status crm-status-pill crm-status-${(l.status || "new").replace(/\s/g,"")}">${l.status || "new"}</span>
+</div>
+
+<span class="crm2-status crm-status-pill crm-status-${safeStatusClass}">${escapeHtmlAttr(safeStatus)}</span>
 
 <div class="crm2-body">
 
@@ -20395,33 +20573,37 @@ return `
 
 <div class="crm2-vehicle-row">
 
-<span class="crm2-vehicle-name">${vehicleLabel}</span>
+<span class="crm2-vehicle-name">${escapeHtmlAttr(vehicleLabel)}</span>
 
-<span class="crm2-enquiry-count">${enquiryLabel}</span>
+${l.mainVehicleLabel && !isInt && !isMessageLead
+? `<span class="crm2-vehicle-details">${escapeHtmlAttr(l.mainVehicleLabel)}</span>`
+: ""}
+
+<span class="crm2-enquiry-count">${isMessageLead ? "Conversation" : enquiryLabel}</span>
 
 </div>
 
 </div>
 
-<div class="crm2-enquiry">
+${isMessageLead ? `<div class="crm2-enquiry"><span class="crm2-kicker">Latest message</span><p class="crm2-enquiry-text">${escapeHtmlAttr(l.message || "Message preview unavailable")}</p>${messagePreviewDate ? `<span class="crm2-enquiry-meta">${escapeHtmlAttr(messagePreviewDate)}</span>` : ""}</div>` : `<div class="crm2-enquiry">
 
 <span class="crm2-kicker">Latest enquiry</span>
 
-<p class="crm2-enquiry-text">&ldquo;${l.message || "No message supplied"}&rdquo;</p>
+<p class="crm2-enquiry-text">&ldquo;${escapeHtmlAttr(l.message || "No message supplied")}&rdquo;</p>
 
-<span class="crm2-enquiry-meta">${l.lastContactDate || "-"}</span>
+<span class="crm2-enquiry-meta">${isInt ? `Date of interest: ${escapeHtmlAttr(interestDate)}` : escapeHtmlAttr(l.lastContactDate || "-")}</span>
 
-</div>
+</div>`}
 
 </div>
 
 <div class="crm2-badges">
 
-${renderCRMLeadTemperature(l)}
+${isInt ? `<span class="crm-priority-pill crm-interest-preference">Preferred contact: ${escapeHtmlAttr(contactPreferenceLabels[l.preferred_contact_method] || "Not recorded")}</span>` : ""}
 
 ${
 l.followUpLabel
-? `<span class="crm-priority-pill ${l.followUpClass}">${l.followUpLabel}</span>`
+? `<span class="crm-priority-pill ${escapeHtmlAttr(l.followUpClass)}">${escapeHtmlAttr(l.followUpLabel)}</span>${String(l.followUpLabel).includes("Action Needed") ? `<button type="button" class="crm-action-conversation" onclick="event.stopPropagation();messageLead(${safeLeadId})">View Conversation</button>` : ""}`
 : ""
 }
 
@@ -20437,7 +20619,7 @@ ${
 <button
 onclick="
 window.open(
-'https://wa.me/${(l.phone || '').replace(/\D/g,'')}',
+'https://wa.me/${safePhoneDigits}',
 '_blank'
 )
 "
@@ -20447,13 +20629,13 @@ Contact Buyer
 `
 : `
 <button
-onclick="openLeadDetails('${l.id}')"
+onclick="openCRMLeadProfile(${safeLeadId})"
 class="crm-btn-primary crm-btn-block">
 Open Lead
 </button>
 
 <button
-onclick="messageLead('${l.id}')"
+onclick="messageLead(${safeLeadId})"
 class="crm-icon-btn crm-icon-btn-msg"
 type="button" title="Message Lead" aria-label="Message Lead">
 <svg class="crm-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
@@ -20462,7 +20644,7 @@ type="button" title="Message Lead" aria-label="Message Lead">
 <button
 onclick="
 window.open(
-'https://wa.me/${(l.phone || '').replace(/\D/g,'')}',
+'https://wa.me/${safePhoneDigits}',
 '_blank'
 )
 "
@@ -20472,7 +20654,7 @@ type="button" title="WhatsApp" aria-label="WhatsApp">
 </button>
 
 <button
-onclick="deleteLead('${l.id}')"
+onclick="deleteLead(${safeLeadId})"
 class="crm-icon-btn crm-icon-btn-del"
 type="button" title="Delete lead" aria-label="Delete lead">
 <svg class="crm-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
@@ -20485,6 +20667,349 @@ type="button" title="Delete lead" aria-label="Delete lead">
 </div>
 
 `; }).join("");
+
+const compactMarkup = uniqueLeadList.map(l => {
+const isInterest = l.isInterest || l.lead_source === "vehicle_interest";
+const openable = !l.isInterest || !!(l.interest_enquiry_id || l.crm_enquiry_id);
+const firstName = (l.name || "").trim();
+const surnamePart = (l.surname || "").trim();
+const initials = ((firstName.charAt(0) || "") + (surnamePart.charAt(0) || "")).toUpperCase()
+|| (firstName.charAt(0) || "U").toUpperCase();
+const safeLeadId = escapeHtmlAttr(JSON.stringify(String(l.id ?? "")));
+const phoneDigits = String(l.phone || "").replace(/\D/g, "");
+const safeStatus = String(l.status || "new");
+const isMessageLead = l.lead_type === "crm";
+const safeStatusClass = safeStatus.toLowerCase().replace(/[^a-z0-9_-]/g, "") || "new";
+const vehicleLabel = (isMessageLead ? l.vehicle_title : (l.vehicle_title || l.mainVehicleLabel))
+|| `${l.vehicleCount || 1} Vehicle${(l.vehicleCount || 1) === 1 ? "" : "s"}`;
+const enquiryLabel = isMessageLead ? "Conversation" : `${l.enquiryCount || 1} Enquir${(l.enquiryCount || 1) === 1 ? "y" : "ies"}`;
+const vehicleSummary = (l.vehicle_title || l.mainVehicleLabel)
+? `${vehicleLabel} \u00b7 ${l.vehicleCount || 1} vehicle${(l.vehicleCount || 1) === 1 ? "" : "s"} \u00b7 ${enquiryLabel}`
+: `${vehicleLabel} \u00b7 ${enquiryLabel}`;
+const contactLabel = [l.email, l.phone].filter(Boolean).join(" \u00b7 ") || "No contact details";
+const preview = isMessageLead ? (l.message || "Message preview unavailable") : (l.message || "No message supplied");
+const previewDate = isMessageLead ? (l.preview_created_at ? formatSATime(l.preview_created_at) : "") : (l.lastContactDate || "-");
+const interestDate=l.interest_created_at ? formatSATime(l.interest_created_at) : "Date unavailable";
+const contactPreferenceLabels={message:"Message through HUFA",whatsapp:"WhatsApp",email:"Email",call:"Call"};
+
+return `
+<article class="crm-compact-row" role="link" tabindex="0" onclick="if(!event.target.closest('a,button'))openCRMLeadProfile(${safeLeadId})" onkeydown="if((event.key==='Enter'||event.key===' ')&&event.target===this){event.preventDefault();openCRMLeadProfile(${safeLeadId})}">
+${openable
+? `
+<button type="button" class="crm-compact-main" onclick="openCRMLeadProfile(${safeLeadId})" aria-label="Open lead profile for ${escapeHtmlAttr([l.name, l.surname].filter(Boolean).join(" ") || "Unknown buyer")}">
+<span class="crm-compact-avatar">${escapeHtmlAttr(initials)}</span>
+<span class="crm-compact-copy">
+<span class="crm-compact-heading">
+<strong>${escapeHtmlAttr([l.name, l.surname].filter(Boolean).join(" ") || "Unknown buyer")}</strong>
+<span class="crm-status-pill crm-status-${safeStatusClass}">${escapeHtmlAttr(safeStatus)}</span>
+</span>
+<span class="crm-compact-type">${isMessageLead ? `<span class="crm-from-messages">From Messages</span> Message Lead` : (isInterest ? "Vehicle interest" : "Potential buyer")}</span>
+<span class="crm-compact-contact">${escapeHtmlAttr(contactLabel)}</span>
+<span class="crm-compact-vehicle">${escapeHtmlAttr(vehicleSummary)}</span>
+<span class="crm-compact-preview">${escapeHtmlAttr(preview)}</span>
+<span class="crm-compact-date">${isInterest ? `Date of interest: ${escapeHtmlAttr(interestDate)}` : escapeHtmlAttr(previewDate)}</span>
+${isInterest ? `<span class="crm-compact-followup crm-interest-preference">Preferred contact: ${escapeHtmlAttr(contactPreferenceLabels[l.preferred_contact_method] || "Not recorded")}</span>` : ""}
+${l.followUpLabel ? `<span class="crm-compact-followup">${escapeHtmlAttr(l.followUpLabel)}</span>${String(l.followUpLabel).includes("Action Needed") ? `<button type="button" class="crm-action-conversation" onclick="event.stopPropagation();messageLead(${safeLeadId})">View Conversation</button>` : ""}` : ""}
+</span>
+<span class="crm-compact-open" aria-hidden="true">View profile</span>
+</button>
+`
+: `
+<div class="crm-compact-main crm-compact-main-readonly">
+<span class="crm-compact-avatar">${escapeHtmlAttr(initials)}</span>
+<span class="crm-compact-copy">
+<span class="crm-compact-heading">
+<strong>${escapeHtmlAttr([l.name, l.surname].filter(Boolean).join(" ") || "Interested buyer")}</strong>
+<span class="crm-status-pill crm-status-${safeStatusClass}">${escapeHtmlAttr(safeStatus)}</span>
+</span>
+<span class="crm-compact-type">${isMessageLead ? `<span class="crm-from-messages">From Messages</span> Message Lead` : (isInterest ? "Vehicle interest" : "Potential buyer")}</span>
+<span class="crm-compact-contact">${escapeHtmlAttr(contactLabel)}</span>
+<span class="crm-compact-vehicle">${escapeHtmlAttr(vehicleSummary)}</span>
+<span class="crm-compact-preview">${escapeHtmlAttr(preview)}</span>
+<span class="crm-compact-date">${isInterest ? `Date of interest: ${escapeHtmlAttr(interestDate)}` : escapeHtmlAttr(previewDate)}</span>
+${isInterest ? `<span class="crm-compact-followup crm-interest-preference">Preferred contact: ${escapeHtmlAttr(contactPreferenceLabels[l.preferred_contact_method] || "Not recorded")}</span>` : ""}
+${l.followUpLabel ? `<span class="crm-compact-followup">${escapeHtmlAttr(l.followUpLabel)}</span>${String(l.followUpLabel).includes("Action Needed") ? `<button type="button" class="crm-action-conversation" onclick="event.stopPropagation();messageLead(${safeLeadId})">View Conversation</button>` : ""}` : ""}
+</span>
+</div>
+`}
+<div class="crm-compact-actions">
+${!openable
+? `<button type="button" class="crm-compact-contact-action" onclick="window.open('https://wa.me/${phoneDigits}','_blank')" aria-label="Contact buyer on WhatsApp">Contact</button>`
+: `
+<button type="button" class="crm-icon-btn crm-icon-btn-msg" onclick="messageLead(${safeLeadId})" title="Message Lead" aria-label="Message Lead"><svg class="crm-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></button>
+<button type="button" class="crm-icon-btn crm-icon-btn-wa" onclick="window.open('https://wa.me/${phoneDigits}','_blank')" title="WhatsApp" aria-label="WhatsApp"><svg class="crm-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg></button>
+<button type="button" class="crm-icon-btn crm-icon-btn-del" onclick="deleteLead(${safeLeadId})" title="Delete lead" aria-label="Delete lead"><svg class="crm-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>
+`}
+</div>
+</article>
+`;
+}).join("");
+
+window.__CRM_LEAD_VIEW_HTML__ = {
+cards: cardMarkup || `<div class="crm-view-empty">No leads match your current search or filter.</div>`,
+compact: compactMarkup || `<div class="crm-view-empty">No leads match your current search or filter.</div>`
+};
+window.renderCRMLeadView();
+if(!useCache && window.__CRM_LEAD_FULL_LOAD_IN_PROGRESS__ === requestGeneration){
+window.__CRM_LEAD_FULL_LOAD_IN_PROGRESS__ = false;
+}
+};
+
+window.loadVehicleInterests = async function(){
+const list=document.getElementById("vehicleInterestsContent");
+if(!list || !document.body.contains(list)) return;
+list.setAttribute("aria-busy","true");
+list.innerHTML=`<div role="status" class="py-5 text-sm text-slate-500">Loading vehicle interests…</div>`;
+
+try{
+  const {data:userData,error:authError}=await supabase.auth.getUser();
+  const user=userData?.user;
+  if(authError || !user){
+    throw authError || new Error("Sign in to view vehicle interests.");
+  }
+  const profile=await getUserProfile();
+  if(normalizeDashboardAccountType(profile?.account_type) !== "dealer" || window.__DASHBOARD_ACCOUNT_TYPE__ !== "dealer"){
+    list.innerHTML=`<div role="alert" class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Vehicle Interests are available only to dealership accounts.</div>`;
+    return;
+  }
+
+  const {data:vehicles,error:vehiclesError}=await supabase
+    .from("vehicles")
+    .select("id,make,model,variant,year,price,image_url,images")
+    .eq("seller_id",user.id);
+  if(vehiclesError) throw vehiclesError;
+  const ownedVehicles=vehicles || [];
+  const vehicleById=new Map(ownedVehicles.map(vehicle=>[String(vehicle.id),vehicle]));
+  const vehicleIds=[...vehicleById.keys()];
+  if(!vehicleIds.length){
+    list.innerHTML=`<div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center"><p class="font-semibold text-[#0A192F]">No vehicle interests yet</p><p class="mt-2 text-sm text-gray-500">Interest requests for your dealership vehicles will appear here.</p></div>`;
+    return;
+  }
+
+  const {data:interests,error:interestsError}=await supabase
+    .from("vehicle_interest")
+    .select("id,buyer_id,seller_id,vehicle_id,preferred_contact_method,created_at")
+    .eq("seller_id",user.id)
+    .in("vehicle_id",vehicleIds)
+    .order("created_at",{ascending:false});
+  if(interestsError) throw interestsError;
+  if(!document.body.contains(list)) return;
+  if(!interests?.length){
+    list.innerHTML=`<div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center"><p class="font-semibold text-[#0A192F]">No vehicle interests yet</p><p class="mt-2 text-sm text-gray-500">Interest requests for your dealership vehicles will appear here.</p></div>`;
+    return;
+  }
+
+  let notificationsMarkup="";
+  try{
+    const {data:interestEnquiries,error:interestEnquiriesError}=await supabase
+      .from("enquiries")
+      .select("id,user_id,seller_id,vehicle_id")
+      .eq("seller_id",user.id)
+      .eq("lead_source","vehicle_interest")
+      .in("vehicle_id",vehicleIds);
+    if(interestEnquiriesError) throw interestEnquiriesError;
+    const interestByPair=new Map(interests.map(interest=>[
+      `${interest.seller_id}|${interest.buyer_id}|${interest.vehicle_id}`,interest
+    ]));
+    const interestEnquiryById=new Map();
+    (interestEnquiries || []).forEach(enquiry=>{
+      const interest=interestByPair.get(`${enquiry.seller_id}|${enquiry.user_id}|${enquiry.vehicle_id}`);
+      if(interest && String(enquiry.seller_id)===String(user.id)) interestEnquiryById.set(String(enquiry.id),interest);
+    });
+    const interestLeadIds=[...interestEnquiryById.keys()];
+    let interestNotifications=[];
+    if(interestLeadIds.length){
+      const {data:notifications,error:notificationsError}=await supabase
+        .from("crm_notifications")
+        .select("id,lead_id,title,message,created_at,is_read")
+        .eq("dealer_id",user.id)
+        .in("lead_id",interestLeadIds)
+        .order("created_at",{ascending:false});
+      if(notificationsError) throw notificationsError;
+      interestNotifications=(notifications || []).filter(notification=>interestEnquiryById.has(String(notification.lead_id)));
+    }
+    notificationsMarkup=`
+<section class="space-y-2" aria-label="Vehicle-interest notifications">
+  <div class="flex items-center justify-between gap-3"><h3 class="text-base font-bold text-[#0A192F]">Notifications</h3><span class="text-xs text-slate-500">${interestNotifications.filter(notification=>!notification.is_read).length} unread</span></div>
+  ${interestNotifications.length ? interestNotifications.map(notification=>{
+    const interest=interestEnquiryById.get(String(notification.lead_id));
+    const interestDomId=escapeHtmlAttr(`vehicle-interest-${String(interest.id)}`);
+    const notificationId=escapeHtmlAttr(JSON.stringify(String(notification.id)));
+    return `<article class="rounded-xl border ${notification.is_read ? "border-slate-200 bg-white" : "border-[#F47700]/40 bg-orange-50/70"} p-3 sm:p-4" aria-label="${notification.is_read ? "Read" : "Unread"} notification">
+      <div class="flex min-w-0 items-start justify-between gap-3"><div class="min-w-0"><div class="flex flex-wrap items-center gap-2"><h4 class="break-words text-sm font-semibold text-[#0A192F]">${escapeHtmlAttr(notification.title || "Vehicle interest")}</h4><span class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${notification.is_read ? "bg-slate-100 text-slate-600" : "bg-[#F47700] text-white"}">${notification.is_read ? "Read" : "Unread"}</span></div><p class="mt-1 break-words text-sm text-slate-700">${escapeHtmlAttr(notification.message || "")}</p><p class="mt-1 text-xs text-slate-500">${escapeHtmlAttr(notification.created_at ? formatSATime(notification.created_at) : "Date unavailable")}</p><a class="mt-2 inline-flex text-xs font-semibold text-[#005BBF] underline underline-offset-2" href="#${interestDomId}">View interest request</a></div>
+      ${!notification.is_read ? `<button type="button" class="btn btn-dark min-h-10 shrink-0 px-3 text-xs" onclick="window.markVehicleInterestNotificationRead(${notificationId})">Mark read</button>` : ""}</div>
+    </article>`;
+  }).join("") : `<p class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-500">No vehicle-interest notifications.</p>`}
+</section>`;
+  }catch(notificationError){
+    console.warn("Vehicle-interest notifications could not be loaded:",notificationError);
+    notificationsMarkup=`<section aria-label="Vehicle-interest notifications" role="alert" class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">Vehicle-interest notifications couldn’t be loaded.</section>`;
+  }
+
+  const cards=await Promise.all(interests.map(async interest=>{
+    const vehicle=vehicleById.get(String(interest.vehicle_id));
+    if(!vehicle || String(interest.seller_id || "") !== String(user.id)) return "";
+    const {data:contact,error:contactError}=await getInterestedCustomerContact(interest.id);
+    if(contactError){
+      console.warn("Vehicle-interest customer details could not be loaded:",{
+        interestId:interest.id,
+        message:contactError.message || String(contactError)
+      });
+    }
+    const title=[vehicle.year,vehicle.make,vehicle.model,vehicle.variant]
+      .filter(value=>value !== null && value !== undefined && String(value).trim())
+      .join(" ") || "Vehicle details unavailable";
+    let images=vehicle.images;
+    if(typeof images === "string"){
+      try{ images=JSON.parse(images); }catch(_){ images=[]; }
+    }
+    const firstImage=Array.isArray(images) ? images[0] : "";
+    const image=vehicle.image_url || (typeof firstImage === "string" ? firstImage : firstImage?.url) || asset("/assets/images/vehicle-placeholder.jpg");
+    const customerName=contact ? [contact.name,contact.surname].filter(Boolean).join(" ") : "";
+    const date=interest.created_at ? formatSATime(interest.created_at) : "Date unavailable";
+    const contactLabels={message:"Message through HUFA",whatsapp:"WhatsApp",email:"Email",call:"Call"};
+    const preference=contactLabels[interest.preferred_contact_method] || "No preference recorded";
+    const price=Number(vehicle.price);
+    const safeInterestId=escapeHtmlAttr(JSON.stringify(String(interest.id)));
+    const interestDomId=escapeHtmlAttr(`vehicle-interest-${String(interest.id)}`);
+    const phoneAvailable=!!String(contact?.phone || "").trim();
+    const emailAvailable=!!String(contact?.email || "").trim();
+    const preferenceButtonClass=method=>interest.preferred_contact_method === method
+      ? "btn-gold ring-2 ring-[#F47700]/30"
+      : "btn-dark";
+    const preferenceMarker=method=>interest.preferred_contact_method === method
+      ? `<span class="mt-0.5 block text-[10px] font-bold uppercase tracking-wide">Preferred</span>`
+      : "";
+    const contactButtonClass=method=>`btn ${preferenceButtonClass(method)} flex min-h-11 min-w-0 flex-col items-center justify-center px-2 py-2 text-center text-xs leading-tight sm:min-h-12`;
+    return `
+<article id="${interestDomId}" class="vehicle-interest-card grid min-w-0 gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:gap-4 sm:p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(270px,1fr)] md:items-center">
+  <section aria-label="Customer details" class="order-1 min-w-0 md:order-2">
+    <h3 class="break-words text-base font-bold leading-tight text-[#0A192F]">${escapeHtmlAttr(customerName || (contactError ? "Customer details unavailable" : "Customer name unavailable"))}</h3>
+    <p class="mt-1 break-all text-sm leading-snug text-slate-700">${escapeHtmlAttr(contact?.email || (contactError ? "Registered email unavailable" : "No registered email"))}</p>
+    <p class="break-words text-sm leading-snug text-slate-700">${escapeHtmlAttr(contact?.phone || (contactError ? "Registered phone unavailable" : "No registered phone"))}</p>
+    <p class="mt-2 text-xs text-slate-500">Received ${escapeHtmlAttr(date)}</p>
+    ${interest.preferred_contact_method ? "" : `<p class="mt-2 inline-flex max-w-full rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600">${escapeHtmlAttr(preference)}</p>`}
+  </section>
+
+  <section aria-label="Vehicle details" class="order-2 flex min-w-0 items-center gap-3 border-t border-slate-100 pt-3 md:order-1 md:border-0 md:pt-0">
+    <img src="${escapeHtmlAttr(image)}" alt="${escapeHtmlAttr(title)}" class="h-16 w-24 shrink-0 rounded-lg bg-slate-100 object-cover sm:h-[72px] sm:w-[104px]" onerror="this.onerror=null;this.src='${escapeHtmlAttr(asset("/assets/images/vehicle-placeholder.jpg"))}'">
+    <div class="min-w-0">
+      <h4 class="break-words text-sm font-bold leading-snug text-[#0A192F]">${escapeHtmlAttr(title)}</h4>
+      <p class="mt-1 text-xs text-slate-600">${Number.isFinite(price) && price > 0 ? `R ${price.toLocaleString("en-ZA")}` : "Price unavailable"}</p>
+    </div>
+  </section>
+
+  <section aria-label="Contact options" class="order-3 min-w-0 border-t border-slate-100 pt-3 md:border-0 md:pt-0">
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" class="${contactButtonClass("message")}" onclick="window.messageVehicleInterestCustomer(${safeInterestId})">HUFA Message${preferenceMarker("message")}</button>
+      ${phoneAvailable
+        ? `<button type="button" class="${contactButtonClass("whatsapp")}" onclick="window.open('https://wa.me/${String(contact.phone).replace(/\D/g, "")}?text=','_blank','noopener,noreferrer')">WhatsApp${preferenceMarker("whatsapp")}</button>`
+        : `<button type="button" disabled title="WhatsApp needs a registered phone number." aria-label="WhatsApp unavailable because the customer has no registered phone number" class="${contactButtonClass("whatsapp")} disabled:cursor-not-allowed disabled:opacity-60">WhatsApp${preferenceMarker("whatsapp")}</button>`}
+      ${emailAvailable
+        ? `<a class="${contactButtonClass("email")}" href="mailto:${escapeHtmlAttr(contact.email)}">Email${preferenceMarker("email")}</a>`
+        : `<button type="button" disabled title="Email needs a registered email address." aria-label="Email unavailable because the customer has no registered email address" class="${contactButtonClass("email")} disabled:cursor-not-allowed disabled:opacity-60">Email${preferenceMarker("email")}</button>`}
+      ${phoneAvailable
+        ? `<a class="${contactButtonClass("call")}" href="tel:${escapeHtmlAttr(contact.phone)}">Call${preferenceMarker("call")}</a>`
+        : `<button type="button" disabled title="Calling needs a registered phone number." aria-label="Call unavailable because the customer has no registered phone number" class="${contactButtonClass("call")} disabled:cursor-not-allowed disabled:opacity-60">Call${preferenceMarker("call")}</button>`}
+    </div>
+    ${!phoneAvailable || !emailAvailable ? `<p class="mt-2 text-xs leading-snug text-slate-500">${!phoneAvailable ? "WhatsApp and Call unavailable: no registered phone. " : ""}${!emailAvailable ? "Email unavailable: no registered address." : ""}</p>` : ""}
+  </section>
+</article>`;
+  }));
+  const visibleCards=cards.filter(Boolean);
+  list.innerHTML=visibleCards.length
+    ? `${notificationsMarkup}<div class="grid min-w-0 grid-cols-1 gap-3">${visibleCards.join("")}</div>`
+    : `<div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center"><p class="font-semibold text-[#0A192F]">No vehicle interests yet</p></div>`;
+  if(window.updateCRMInterestBadges) window.updateCRMInterestBadges();
+}catch(error){
+  console.error("Vehicle interests could not be loaded:",error);
+  if(document.body.contains(list)){
+    list.innerHTML=`<div role="alert" class="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">Vehicle interests couldn’t be loaded. Please try again.<button type="button" class="mt-3 block rounded-xl bg-white px-4 py-2 font-semibold text-slate-700 shadow-sm" onclick="window.loadVehicleInterests()">Try again</button></div>`;
+  }
+}finally{
+  if(document.body.contains(list)) list.removeAttribute("aria-busy");
+}
+};
+
+window.markVehicleInterestNotificationRead = async function(notificationId){
+try{
+  const {data:userData,error:authError}=await supabase.auth.getUser();
+  const user=userData?.user;
+  if(authError || !user || window.__DASHBOARD_ACCOUNT_TYPE__ !== "dealer") throw authError || new Error("A dealership account is required.");
+  const {data:notification,error:notificationError}=await supabase
+    .from("crm_notifications").select("id,lead_id")
+    .eq("id",notificationId).eq("dealer_id",user.id).maybeSingle();
+  if(notificationError) throw notificationError;
+  if(!notification?.lead_id) throw new Error("This notification could not be verified.");
+  const {data:enquiry,error:enquiryError}=await supabase
+    .from("enquiries").select("id,user_id,seller_id,vehicle_id")
+    .eq("id",notification.lead_id).eq("seller_id",user.id)
+    .eq("lead_source","vehicle_interest").maybeSingle();
+  if(enquiryError) throw enquiryError;
+  if(!enquiry?.user_id || !enquiry?.vehicle_id) throw new Error("This notification is not linked to a dealership vehicle interest.");
+  const {data:interest,error:interestError}=await supabase
+    .from("vehicle_interest").select("id")
+    .eq("seller_id",user.id).eq("buyer_id",enquiry.user_id).eq("vehicle_id",enquiry.vehicle_id).maybeSingle();
+  if(interestError) throw interestError;
+  if(!interest) throw new Error("The related vehicle interest could not be verified.");
+  const {error:updateError}=await supabase
+    .from("crm_notifications").update({is_read:true})
+    .eq("id",notification.id).eq("dealer_id",user.id).eq("lead_id",enquiry.id);
+  if(updateError) throw updateError;
+  await Promise.all([window.loadVehicleInterests(),window.updateCRMInterestBadges()]);
+}catch(error){
+  console.error("Vehicle-interest notification could not be marked read:",error);
+  alert("This vehicle-interest notification could not be marked as read. Please try again.");
+}
+};
+
+window.messageVehicleInterestCustomer = async function(interestId){
+if(!interestId) return alert("This interest request could not be identified.");
+try{
+  const {data:userData,error:authError}=await supabase.auth.getUser();
+  const user=userData?.user;
+  if(authError || !user || window.__DASHBOARD_ACCOUNT_TYPE__ !== "dealer"){
+    return alert("Sign in to your dealership account to message this customer.");
+  }
+  const {data:interest,error:interestError}=await supabase
+    .from("vehicle_interest")
+    .select("id,buyer_id,seller_id,vehicle_id")
+    .eq("id",interestId)
+    .eq("seller_id",user.id)
+    .maybeSingle();
+  if(interestError || !interest){
+    console.warn("Vehicle interest could not be verified for messaging:",interestError);
+    return alert("This customer’s interest could not be verified for your dealership.");
+  }
+  const {data:vehicle,error:vehicleError}=await supabase
+    .from("vehicles")
+    .select("id")
+    .eq("id",interest.vehicle_id)
+    .eq("seller_id",user.id)
+    .maybeSingle();
+  if(vehicleError || !vehicle){
+    console.warn("Vehicle ownership could not be verified for messaging:",vehicleError);
+    return alert("This vehicle is no longer available to your dealership.");
+  }
+  const {data:enquiry,error:enquiryError}=await supabase
+    .from("enquiries")
+    .select("id")
+    .eq("user_id",interest.buyer_id)
+    .eq("seller_id",user.id)
+    .eq("vehicle_id",interest.vehicle_id)
+    .eq("lead_source","vehicle_interest")
+    .order("created_at",{ascending:false})
+    .limit(1)
+    .maybeSingle();
+  if(enquiryError || !enquiry?.id){
+    console.warn("Vehicle interest enquiry could not be resolved for messaging:",enquiryError);
+    return alert("The HUFA conversation for this interest could not be opened. Please try another contact option.");
+  }
+  await window.messageLead(enquiry.id);
+}catch(error){
+  console.error("Vehicle interest HUFA message could not be opened:",error);
+  alert("The HUFA conversation could not be opened. Please try again.");
+}
 };
 
 /* =========================================
@@ -20511,6 +21036,34 @@ alert("This lead could not be identified.");
 return;
 }
 
+const messageLeadRef=parseCRMLeadRef(leadId);
+if(messageLeadRef.type === "crm"){
+  const {data:convertedLead,error:convertedLeadError}=await supabase
+    .from("crm_leads").select("id,conversation_id,vehicle_id,buyer_id")
+    .eq("id",messageLeadRef.id).maybeSingle();
+  if(convertedLeadError || !convertedLead?.conversation_id || !convertedLead?.buyer_id){
+    console.error("Converted CRM lead conversation could not be opened:",convertedLeadError);
+    alert("This lead’s conversation could not be opened. Please try again.");
+    return;
+  }
+
+  const crmSort=window.getCRMLeadSort();
+  uniqueLeadList.sort((a,b)=>crmSort === "name"
+    ? `${a.name||""} ${a.surname||""}`.trim().localeCompare(`${b.name||""} ${b.surname||""}`.trim(),undefined,{sensitivity:"base"})
+    : crmSort === "oldest"
+      ? new Date(a.created_at||0)-new Date(b.created_at||0)
+      : new Date(b.created_at||0)-new Date(a.created_at||0));
+  const sortControl=document.getElementById("crmLeadSort");
+  if(sortControl) sortControl.value=crmSort;
+  sessionStorage.setItem("hufaOpenConversation",JSON.stringify({
+    conversation_id:convertedLead.conversation_id,
+    vehicle_id:convertedLead.vehicle_id,
+    other_user_id:convertedLead.buyer_id
+  }));
+  navigate("/messages");
+  return;
+}
+
 const result =
 await resolveLeadConversation(leadId);
 
@@ -20521,9 +21074,15 @@ console.error(
 result?.error
 );
 
-alert(
-"Sorry — this lead could not be opened as a conversation. Please try again or contact support."
-);
+const leadMessageErrors = {
+  SELF_MESSAGE_NOT_ALLOWED:"You cannot message your own dealership.",
+  SELF_CONVERSATION_NOT_ALLOWED:"This conversation has invalid participants and cannot be used.",
+  BUYER_UNAVAILABLE:"This buyer account is no longer available for messaging.",
+  BUYER_LOOKUP_FAILED:"We could not verify this buyer account. Please try again later.",
+  CONVERSATION_PARTICIPANTS_INVALID:"This conversation has invalid participants and cannot be used.",
+  CONVERSATION_NOT_FOUND:"This conversation is no longer available. Refresh the lead and try again."
+};
+alert(leadMessageErrors[result?.error] || "This lead could not be opened. Please try again or contact support.");
 
 return;
 
@@ -20534,7 +21093,11 @@ sessionStorage.setItem(
   JSON.stringify({
     vehicle_id: result.vehicle_id,
     user_id: result.user_id,
-    seller_id: result.seller_id
+    other_user_id: result.user_id,
+    seller_id: result.seller_id,
+    conversation_id: result.conversationId,
+    lead_message: result.lead_message,
+    phone: result.phone
   })
 );
 
@@ -20542,7 +21105,45 @@ navigate("/messages");
 
 };
 
+window.openCRMLeadProfile = function(leadId){
+const leadRef = parseCRMLeadRef(leadId);
+const typedLeadId = leadRef.type === "crm" ? crmLeadRef(leadRef.id) : String(leadRef.id ?? "");
+const currentState = history.state && typeof history.state === "object"
+  ? { ...history.state }
+  : {};
+if(currentState.crmLeadId !== typedLeadId){
+currentState.path = window.location.pathname + window.location.search;
+currentState.scroll = window.scrollY;
+currentState.dashboardView = "crm";
+currentState.dashboardAccountType = window.__DASHBOARD_ACCOUNT_TYPE__ || "dealer";
+currentState.crmLeadId = typedLeadId;
+currentState.crmWorkspace = "overview";
+history.pushState(currentState, "", window.location.href);
+}
+return window.openLeadDetails(leadId);
+};
+
+window.returnToCRMLeadList = function(){
+window.__CURRENT_OPEN_LEAD_ID__ = null;
+window.__CRM_FORCE_REFRESH__ = true;
+const currentState = history.state && typeof history.state === "object"
+  ? { ...history.state }
+  : {};
+delete currentState.crmLeadId;
+delete currentState.crmWorkspace;
+currentState.dashboardView = "crm";
+currentState.dashboardAccountType = window.__DASHBOARD_ACCOUNT_TYPE__ || currentState.dashboardAccountType;
+history.replaceState(currentState, "", window.location.href);
+loadView("crm");
+};
+
 window.openLeadDetails = async function(leadId){
+
+const requestedLeadRef=parseCRMLeadRef(leadId);
+const normalizedRequestedLeadId=requestedLeadRef.type === "crm" ? crmLeadRef(requestedLeadRef.id) : requestedLeadRef.id;
+const previousProfileWorkspace=String(window.__CRM_PROFILE_ACTIVE_LEAD_ID__ || "") === String(normalizedRequestedLeadId)
+  ? (window.__CRM_PROFILE_ACTIVE_WORKSPACE__ || null)
+  : null;
 
   window.__CURRENT_OPEN_LEAD_ID__ =
 leadId;
@@ -20552,16 +21153,99 @@ document.getElementById("crmLeadTable");
 
 if(!table) return;
 
-const { data:lead, error } =
+const { data:loadedLead, error } =
 await supabase
-.from("enquiries")
+.from(requestedLeadRef.type === "crm" ? "crm_leads" : "enquiries")
 .select("*")
-.eq("id", leadId)
+.eq("id", requestedLeadRef.id)
 .single();
+
+const lead=loadedLead ? {...loadedLead,lead_type:requestedLeadRef.type,
+  crm_lead_id:requestedLeadRef.type === "crm" ? loadedLead.id : loadedLead.crm_lead_id,
+  id:requestedLeadRef.type === "crm" ? crmLeadRef(loadedLead.id) : loadedLead.id,
+  conversation_id:loadedLead.conversation_id || null,
+  buyer_id:loadedLead.buyer_id || loadedLead.user_id || null,
+  seller_id:loadedLead.seller_id || loadedLead.dealer_id,
+  user_id:loadedLead.user_id || loadedLead.buyer_id,
+  name:loadedLead.name || loadedLead.buyer_name || "",
+  surname:loadedLead.surname || loadedLead.buyer_surname || "",
+  email:loadedLead.email || loadedLead.buyer_email || "",
+  phone:loadedLead.phone || loadedLead.buyer_phone || ""} : null;
 
 if(!lead){
 return;
 }
+
+let interestRecord=null;
+const cachedInterest=(window.__CRM_LEAD_CACHE__?.baseLeadList || []).find(item=>
+  item.interest_id && (
+    String(item.id || "") === String(normalizedRequestedLeadId) ||
+    String(item.interest_enquiry_id || "") === String(requestedLeadRef.id) ||
+    String(item.crm_enquiry_id || "") === String(requestedLeadRef.id)
+  )
+);
+if(cachedInterest){
+  interestRecord={
+    id:cachedInterest.interest_id,
+    preferred_contact_method:cachedInterest.preferred_contact_method || "",
+    created_at:cachedInterest.interest_created_at || null
+  };
+}else if(lead.lead_source === "vehicle_interest" && lead.vehicle_id && (lead.buyer_id || lead.user_id)){
+  const {data:interestData,error:interestLookupError}=await supabase
+    .from("vehicle_interest")
+    .select("id,preferred_contact_method,created_at")
+    .eq("vehicle_id",lead.vehicle_id)
+    .eq("seller_id",lead.seller_id)
+    .eq("buyer_id",lead.buyer_id || lead.user_id)
+    .maybeSingle();
+  if(interestLookupError){
+    console.warn("Vehicle interest details could not be resolved:",interestLookupError);
+    lead.customer_contact_error=true;
+  }else{
+    interestRecord=interestData || null;
+  }
+}
+if(interestRecord?.id){
+  lead.interest_id=interestRecord.id;
+  lead.preferred_contact_method=interestRecord.preferred_contact_method || "";
+  lead.interest_created_at=interestRecord.created_at || null;
+  lead.lead_source="vehicle_interest";
+  const {data:registeredContact,error:contactError}=await getInterestedCustomerContact(interestRecord.id);
+  if(contactError){
+    console.warn("Registered interested-customer details could not be loaded:",contactError);
+    lead.customer_contact_error=true;
+    lead.name="";
+    lead.surname="";
+    lead.email="";
+    lead.phone="";
+  }else if(registeredContact){
+    Object.assign(lead,registeredContact);
+    lead.customer_contact_error=false;
+  }else{
+    lead.customer_contact_error=false;
+    lead.name="";
+    lead.surname="";
+    lead.email="";
+    lead.phone="";
+  }
+}
+
+if(requestedLeadRef.type === "crm"){
+  const latestPreview=await loadConvertedCRMLeadPreviews([lead],window.__CRM_AUTHENTICATED_DEALER_ID__ || user?.id || lead.dealer_id || lead.seller_id);
+  Object.assign(lead,latestPreview.get(String(lead.id)) || {message:"Message preview unavailable",preview_created_at:null,preview_state:"unavailable",preview_messages:[]});
+}
+
+const safeLeadId =
+escapeHtmlAttr(JSON.stringify(String(lead.id ?? "")));
+const safeLeadStatus =
+String(lead.status || "new");
+const safeLeadStatusClass =
+safeLeadStatus.toLowerCase().replace(/[^a-z0-9_-]/g, "") || "new";
+const contactPreferenceLabels={message:"Message through HUFA",whatsapp:"WhatsApp",email:"Email",call:"Call"};
+const contactPreferenceLabel=contactPreferenceLabels[lead.preferred_contact_method] || "Not recorded";
+
+window.__CRM_PROFILE_LEAD_IDS__ = (window.__CRM_LEAD_CACHE__?.baseLeadList || []).map(item => String(item.id));
+window.__CRM_PROFILE_ACTIVE_LEAD_ID__ = String(lead.id);
 
 const leadKey =
 lead.email?.trim()?.toLowerCase() ||
@@ -20570,12 +21254,12 @@ lead.name?.trim()?.toLowerCase();
 
 const { data:allLeadEnquiries } =
 await supabase
-.from("enquiries")
+.from(requestedLeadRef.type === "crm" ? "crm_leads" : "enquiries")
 .select("*")
-.eq("seller_id", lead.seller_id)
+.eq(requestedLeadRef.type === "crm" ? "dealer_id" : "seller_id", lead.seller_id)
 .order("created_at",{ascending:false});
 
-const relatedEnquiries =
+const relatedEnquiries = requestedLeadRef.type === "crm" ? [lead] :
 (allLeadEnquiries || []).filter(item => {
 
 const itemKey =
@@ -20667,6 +21351,9 @@ const crmActionNeeded =
       ? "This customer has expressed interest in a vehicle — contact them to follow up as soon as possible."
       : (crmStatusActions[lead.status || "new"] || crmStatusActions.new);
 
+document.getElementById("crmView")?.classList.add("crm-profile-open");
+table.removeAttribute("data-view-mode");
+
 table.innerHTML = `
 
 <div class="card p-5 crm-profile-view">
@@ -20677,21 +21364,19 @@ items-center
 justify-between
 gap-3
 mb-4
+crm-profile-breadcrumb
 ">
 
 <button
-onclick="
-window.__CURRENT_OPEN_LEAD_ID__ = null;
-window.__CRM_FORCE_REFRESH__ = true;
-loadView('crm');
-"
+onclick="returnToCRMLeadList()"
 class="btn btn-dark">
 ← CRM
 </button>
 
-<p class="text-xs text-gray-500 font-medium tracking-wide uppercase whitespace-nowrap overflow-hidden text-ellipsis">
+<p class="crm-profile-breadcrumb-label text-xs text-gray-500 font-medium tracking-wide uppercase whitespace-nowrap overflow-hidden text-ellipsis">
 CRM Leads / Lead Profile
 </p>
+<div class="crm-profile-record-nav"><button type="button" class="btn btn-dark" onclick="window.navigateCRMProfileLead(-1)">Previous Lead</button><button type="button" class="btn btn-dark" onclick="window.navigateCRMProfileLead(1)">Next Lead</button></div>
 
 <!-- Status pills removed -->
 
@@ -20701,19 +21386,21 @@ CRM Leads / Lead Profile
 
 <div class="crm-profile-header-top">
 
-<div class="crm-lead-avatar crm-lead-avatar-lg">${(lead.name || "U").charAt(0)}</div>
+<div class="crm-lead-avatar crm-lead-avatar-lg">${escapeHtmlAttr((lead.name || "U").charAt(0))}</div>
 
 <div class="crm-profile-header-meta">
 
-<h2 class="crm-profile-name">${lead.name || "Unknown Lead"}${lead.surname ? ` ${lead.surname}` : ""}</h2>
+<h2 class="crm-profile-name">${escapeHtmlAttr(lead.name || "Unknown Lead")}${lead.surname ? ` ${escapeHtmlAttr(lead.surname)}` : ""}</h2>
 
-<p class="crm-profile-source">${lead.lead_source === "vehicle_interest" ? "New Vehicle Interest" : "Potential Buyer"}</p>
+<p class="crm-profile-source">${requestedLeadRef.type === "crm" ? `<span class="crm-from-messages">From Messages</span> Message Lead` : (lead.lead_source === "vehicle_interest" ? "New Vehicle Interest" : "Potential Buyer")}</p>
 
-<p class="crm-profile-contact">${lead.email ? `<a href="mailto:${lead.email}">${lead.email}</a>` : "No email on record"}${lead.phone ? ` &middot; ${lead.phone}` : ""}</p>
+<p class="crm-profile-contact">${lead.email ? `<a href="mailto:${escapeHtmlAttr(lead.email)}">${escapeHtmlAttr(lead.email)}</a>` : "No email on record"}${lead.phone ? ` &middot; ${escapeHtmlAttr(lead.phone)}` : ""}</p>
+
+${lead.lead_source === "vehicle_interest" ? `<div class="crm-interest-contact-guidance" role="status"><strong>Preferred contact: ${escapeHtmlAttr(contactPreferenceLabel)}</strong><span>${lead.interest_created_at ? `Interest received ${escapeHtmlAttr(formatSATime(lead.interest_created_at))}.` : "Interest date unavailable."}</span>${lead.customer_contact_error ? `<span>Registered customer details could not be loaded. Please retry or refresh this profile.</span>` : (!lead.name && !lead.surname && !lead.email && !lead.phone ? `<span>No registered customer contact details are available.</span>` : "")}</div>` : ""}
 
 </div>
 
-<span class="crm-status-pill crm-status-${(lead.status || "new").replace(/\s/g,"")} crm-status-pill-lg">${lead.status || "new"}</span>
+<span class="crm-status-pill crm-status-${safeLeadStatusClass} crm-status-pill-lg">${escapeHtmlAttr(safeLeadStatus)}</span>
 
 </div>
 
@@ -20729,6 +21416,10 @@ crmActionNeeded
 <span class="crm-action-needed-label">Action needed</span>
 
 <p class="crm-action-needed-text">${crmActionNeeded}</p>
+<div class="crm-action-needed-actions">
+<button type="button" class="crm-btn-navy" onclick="event.stopPropagation();openLeadTasks(${safeLeadId})">View Follow-up Tasks</button>
+<button type="button" class="crm-btn-navy" onclick="event.stopPropagation();window.setCRMFilter('interested')">View Interested Leads</button>
+</div>
 
 </div>
 `
@@ -20737,10 +21428,25 @@ crmActionNeeded
 
 <div class="crm-profile-actions">
 
+<div class="crm-profile-quick-actions" aria-label="Quick actions">
+${lead.lead_source === "vehicle_interest" ? `
+${lead.phone ? `<a class="btn ${lead.preferred_contact_method === "call" ? "btn-gold crm-interest-recommended-action" : "btn-dark"}" href="tel:${escapeHtmlAttr(lead.phone)}">Call${lead.preferred_contact_method === "call" ? " · Preferred" : ""}</a>` : `<span class="btn btn-dark opacity-50" aria-disabled="true">Call unavailable</span>`}
+${lead.phone ? `<button type="button" class="btn ${lead.preferred_contact_method === "whatsapp" ? "btn-gold crm-interest-recommended-action" : "btn-dark"}" onclick="window.open('https://wa.me/${String(lead.phone).replace(/\\D/g, "")}','_blank')">WhatsApp${lead.preferred_contact_method === "whatsapp" ? " · Preferred" : ""}</button>` : `<span class="btn btn-dark opacity-50" aria-disabled="true">WhatsApp unavailable</span>`}
+${lead.email ? `<a class="btn ${lead.preferred_contact_method === "email" ? "btn-gold crm-interest-recommended-action" : "btn-dark"}" href="mailto:${escapeHtmlAttr(lead.email)}">Email${lead.preferred_contact_method === "email" ? " · Preferred" : ""}</a>` : `<span class="btn btn-dark opacity-50" aria-disabled="true">Email unavailable</span>`}
+<button type="button" class="btn ${lead.preferred_contact_method === "message" ? "btn-gold crm-interest-recommended-action" : "btn-dark"}" onclick="continueLeadConversation(${safeLeadId},'message')">Message through HUFA${lead.preferred_contact_method === "message" ? " · Preferred" : ""}</button>
+` : `
+<a class="btn btn-dark" href="tel:${escapeHtmlAttr(lead.phone || "")}"><svg class="crm-quick-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.5 1.5a14 14 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2C10.7 20.4 3.6 13.3 3 5a2 2 0 0 1 2-2z"/></svg><span>Call</span></a>
+<button type="button" class="btn btn-dark" onclick="window.open('https://wa.me/${String(lead.phone || "").replace(/\\D/g, "")}','_blank')"><svg class="crm-quick-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a8.5 8.5 0 0 1-12.6 7.4L4 20l1.1-3.3A8.5 8.5 0 1 1 20 11.5z"/><path d="M9 8.5c.5 2 2 3.5 4.5 4.5"/></svg><span>WhatsApp</span></button>
+<button type="button" class="btn btn-dark" onclick="continueLeadConversation(${safeLeadId},'message')"><svg class="crm-quick-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a8.5 8.5 0 0 1-12.6 7.4L4 20l1.1-3.3A8.5 8.5 0 1 1 20 11.5z"/></svg><span>Message</span></button>
+`}
+<button type="button" class="btn btn-dark" onclick="openLeadNotes(${safeLeadId})"><svg class="crm-quick-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v6h5M9 13h6M9 17h6"/></svg><span>Add Note</span></button>
+<button type="button" class="btn btn-dark" onclick="openLeadTasks(${safeLeadId})"><svg class="crm-quick-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 3v3M16 3v3M8 11h8M8 15h5"/></svg><span>Add Task</span></button>
+</div>
+
 <div class="crm-primary-action-row">
 
 <button
-onclick="continueLeadConversation('${lead.id}','message')"
+onclick="continueLeadConversation(${safeLeadId},'message')"
 class="crm-icon-btn crm-icon-btn-msg"
 type="button" title="Message Customer" aria-label="Message Customer">
 <svg class="crm-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
@@ -20762,66 +21468,26 @@ type="button" title="WhatsApp" aria-label="WhatsApp">
 <div class="crm-status-switch">
 
 <button
-onclick="updateLead('${lead.id}','contacted')"
-class="
-h-9
-px-4
-rounded-lg
-text-sm
-font-semibold
-transition-all
-${lead.status === 'contacted'
-? 'bg-[#E48A2F] text-black'
-: 'bg-[#005BBF] text-white hover:bg-[#004FA8]'
-}">
+onclick="updateLead(${safeLeadId},'contacted')"
+class="crm-status-control ${lead.status === 'contacted' ? 'is-active' : ''}">
 Contacted
 </button>
 
 <button
-onclick="updateLead('${lead.id}','interested')"
-class="
-h-9
-px-4
-rounded-lg
-text-sm
-font-semibold
-transition-all
-${lead.status === 'interested'
-? 'bg-[#E48A2F] text-black'
-: 'bg-[#005BBF] text-white hover:bg-[#004FA8]'
-}">
+onclick="updateLead(${safeLeadId},'interested')"
+class="crm-status-control ${lead.status === 'interested' ? 'is-active' : ''}">
 Interested
 </button>
 
 <button
-onclick="updateLead('${lead.id}','negotiating')"
-class="
-h-9
-px-4
-rounded-lg
-text-sm
-font-semibold
-transition-all
-${lead.status === 'negotiating'
-? 'bg-[#E48A2F] text-black'
-: 'bg-[#005BBF] text-white hover:bg-[#004FA8]'
-}">
+onclick="updateLead(${safeLeadId},'negotiating')"
+class="crm-status-control ${lead.status === 'negotiating' ? 'is-active' : ''}">
 Negotiating
 </button>
 
 <button
-onclick="updateLead('${lead.id}','closed')"
-class="
-h-9
-px-4
-rounded-lg
-text-sm
-font-semibold
-transition-all
-${lead.status === 'closed'
-? 'bg-[#E48A2F] text-black'
-: 'bg-[#005BBF] text-white hover:bg-[#004FA8]'
-}">
+onclick="updateLead(${safeLeadId},'closed')"
+class="crm-status-control ${lead.status === 'closed' ? 'is-active' : ''}">
 Closed
 </button>
 
@@ -20829,8 +21495,8 @@ Closed
 
 <button
 onclick="
-console.log('DELETE ID:', '${lead.id}');
-deleteLead('${lead.id}');
+console.log('DELETE ID:', ${safeLeadId});
+deleteLead(${safeLeadId});
 "
 class="crm-btn-danger-quiet crm-btn-compact crm-delete-lead-btn">
 Delete Lead
@@ -20844,7 +21510,15 @@ Delete Lead
 
 <div class="crm-profile-main">
 
-<div class="
+<nav class="crm-profile-workspace-tabs" aria-label="Lead workspace">
+<button type="button" class="is-active" aria-selected="true" data-crm-profile-workspace="overview" onclick="window.setCRMProfileWorkspace('overview',${safeLeadId},this)">Overview</button>
+${requestedLeadRef.type === "crm" ? `<button type="button" aria-selected="false" data-crm-profile-workspace="conversation" onclick="window.setCRMProfileWorkspace('conversation',${safeLeadId},this)">Conversation</button>` : ""}
+<button type="button" aria-selected="false" onclick="window.setCRMProfileWorkspace('notes',${safeLeadId},this)">Notes</button>
+<button type="button" aria-selected="false" onclick="window.setCRMProfileWorkspace('tasks',${safeLeadId},this)">Tasks</button>
+<button type="button" aria-selected="false" onclick="window.setCRMProfileWorkspace('activity',${safeLeadId},this)">Activity</button>
+</nav>
+
+<div id="crmProfileOverview" class="
 rounded-[18px]
 bg-white
 border
@@ -20866,6 +21540,11 @@ md:grid-cols-2
 gap-3
 ">
 
+<div class="rounded-xl bg-slate-50 p-3 min-w-0">
+<p class="text-xs text-gray-500 mb-1">Customer</p>
+<p class="text-sm font-semibold overflow-wrap-anywhere">${escapeHtmlAttr([lead.name,lead.surname].filter(Boolean).join(" ") || "Unknown customer")}</p>
+</div>
+
 <div class="
 rounded-xl
 bg-slate-50
@@ -20881,10 +21560,10 @@ Email
 ${lead.email
 ? `
 <a
-href="mailto:${lead.email}"
+href="mailto:${escapeHtmlAttr(lead.email)}"
 class="text-blue-600 hover:underline"
 >
-${lead.email}
+${escapeHtmlAttr(lead.email)}
 </a>
 `
 : "-"
@@ -20905,46 +21584,36 @@ Phone
 </p>
 
 <p class="text-sm font-semibold">
-${lead.phone || "-"}
+${escapeHtmlAttr(lead.phone || "-")}
 </p>
 
 </div>
 
 </div>
 
-<div class="crm-enquiry-block">
+${requestedLeadRef.type === "crm" ? `<section class="crm-profile-latest-message rounded-xl border border-slate-200 bg-slate-50 p-4 mt-4" aria-label="Latest communication">
+<div><p class="crm-section-kicker">Latest communication</p><h3 class="crm-section-title">Recent Messages</h3></div>
+${lead.preview_state === "unavailable" ? `<p class="crm-profile-recent-error" role="status">Recent messages could not be loaded.</p>` : (lead.preview_messages || []).length ? `<ol class="crm-profile-recent-messages" aria-live="polite">${lead.preview_messages.map(item=>`<li class="crm-profile-recent-message"><div class="crm-profile-recent-message-meta"><span class="crm-profile-recent-sender">${escapeHtmlAttr(item.sender)}</span><time datetime="${escapeHtmlAttr(item.created_at || "")}">${escapeHtmlAttr(item.created_at ? formatSATime(item.created_at) : "Time unavailable")}</time></div><p class="crm-profile-recent-message-text">${escapeHtmlAttr(item.message || "Message has no text")}</p></li>`).join("")}</ol>` : `<p class="crm-profile-recent-empty">No messages in this conversation yet.</p>`}
+<a href="#crmConversationPane" class="crm-btn-navy inline-flex mt-3" onclick="event.preventDefault();window.setCRMProfileWorkspace('conversation',${safeLeadId},document.querySelector('[data-crm-profile-workspace=&quot;conversation&quot;]'))">Open Conversation</a>
+</section>` : `<div class="crm-enquiry-block">
 
 <p class="crm-enquiry-block-kicker">
 Latest Enquiry
 </p>
 
 <p class="crm-enquiry-block-time">
-${formatSATime(lead.created_at)}
+${escapeHtmlAttr(formatSATime(lead.created_at))}
 </p>
 
 <p class="crm-enquiry-block-text">
-&ldquo;${lead.message || "No message supplied"}&rdquo;
+&ldquo;${escapeHtmlAttr(lead.message || "No message supplied")}&rdquo;
 </p>
 
 </div>
 
-<div class="
-mt-3
-rounded-xl
-bg-slate-50
-p-3
-">
+<details class="crm-profile-enquiries mt-3 rounded-xl bg-slate-50 p-3">
 
-<p class="
-text-xs
-text-gray-500
-mb-3
-font-medium
-uppercase
-tracking-wide
-">
-All Enquiries From This Lead
-</p>
+<summary class="text-xs text-gray-500 mb-3 font-medium uppercase tracking-wide cursor-pointer">All Enquiries From This Lead (${relatedEnquiries.length})</summary>
 
 <div class="space-y-3">
 
@@ -20963,11 +21632,11 @@ text-xs
 text-gray-500
 mb-2
 ">
-${formatSATime(item.created_at)}
+${escapeHtmlAttr(formatSATime(item.created_at))}
 </p>
 
 <p class="text-sm">
-${item.message || "No message"}
+${escapeHtmlAttr(item.message || "No message")}
 </p>
 
 </div>
@@ -20975,33 +21644,36 @@ ${item.message || "No message"}
 `).join("")}
 
 </div>
+</details>`}
 
 </div>
 
-</div>
+${requestedLeadRef.type === "crm" ? `<div id="crmConversationPane" class="crm-profile-workspace hidden"><header class="crm-conversation-header"><div class="crm-conversation-header-avatar">${escapeHtmlAttr((lead.name || "C").charAt(0).toUpperCase())}</div><div class="crm-conversation-header-copy"><span class="crm-conversation-eyebrow">Original Messages conversation</span><h3>${escapeHtmlAttr([lead.name,lead.surname].filter(Boolean).join(" ") || "Customer")}</h3><p>Conversation about ${escapeHtmlAttr(lead.vehicle_title || lead.vehicle_make || "this vehicle")}</p></div><span class="crm-conversation-live-label">Messages</span></header><div id="crmConversationMessages" class="crm-conversation-messages" aria-live="polite"><p class="crm-conversation-loading">Loading conversation…</p></div><form class="crm-conversation-composer" onsubmit="event.preventDefault();window.sendCRMLeadReply(${safeLeadId})"><textarea id="crmConversationReply" class="input" rows="3" maxlength="5000" placeholder="Write a reply…" required></textarea><button id="crmConversationSend" type="submit" class="btn btn-gold btn-sm"><span>Send Reply</span></button></form></div>` : ""}
 
 <div
 id="crmNotesModal"
-class="mt-6">
+class="crm-profile-workspace hidden">
 </div>
 
 <div
 id="crmTasksModal"
-class="mt-6 hidden">
+class="crm-profile-workspace crm-profile-tasks hidden">
 </div>
 
 <div
 id="crmHistoryModal"
-class="mt-6 hidden">
+class="crm-profile-workspace crm-profile-history hidden">
 </div>
 
 <div
 id="crmTimelineModal"
-class="mt-6">
+class="crm-profile-activity hidden">
 
-<!-- Initial skeleton state: replaced by openLeadTimeline() with the real
-     timeline items or the existing empty state. -->
+<div class="crm-profile-activity-head"><div><p class="crm-section-kicker">Lead workspace</p><h3 class="crm-section-title">Activity</h3></div><div class="crm-profile-workspace-actions"><button type="button" onclick="openLeadTasks(${safeLeadId})" class="crm-btn-navy">Follow-up tasks</button><button type="button" onclick="openLeadHistory(${safeLeadId})" class="crm-btn-navy">Status history</button></div></div>
+
+<div id="crmTimelineContent">
 ${renderTimelineSkeleton(3)}
+</div>
 
 </div>
 
@@ -21036,11 +21708,13 @@ ${uniqueVehicles.map(v => {
 
 const vehicleData =
 vehicleMap[v.vehicle_id] || {};
+const safeVehicleId =
+escapeHtmlAttr(JSON.stringify(String(v.vehicle_id ?? "")));
 
 return `
 
 <div
-onclick="viewVehicle('${v.vehicle_id}')"
+onclick="viewVehicle(${safeVehicleId})"
 class="
 group
 crm-profile-vehicle-card
@@ -21059,7 +21733,7 @@ title="Open vehicle listing"
 <div class="relative">
 
 <img
-src="${vehicleData.image_url || v.vehicle_image_url || v.image_url || asset("/assets/images/vehicle-placeholder.jpg")}"
+src="${escapeHtmlAttr(vehicleData.image_url || v.vehicle_image_url || v.image_url || asset("/assets/images/vehicle-placeholder.jpg"))}"
 class="
 crm-veh-img
 w-full
@@ -21093,8 +21767,8 @@ text-lg
 text-[#0A192F]
 line-clamp-1
 ">
-${vehicleData.make || v.vehicle_make || "Vehicle"}
-${vehicleData.model ? " " + vehicleData.model : (v.vehicle_model ? " " + v.vehicle_model : "")}
+${escapeHtmlAttr(vehicleData.make || v.vehicle_make || "Vehicle")}
+${escapeHtmlAttr(vehicleData.model ? " " + vehicleData.model : (v.vehicle_model ? " " + v.vehicle_model : ""))}
 </p>
 
 <p class="
@@ -21102,7 +21776,7 @@ text-sm
 text-gray-500
 mt-1
 ">
-${vehicleData.year || "-"}
+${escapeHtmlAttr(vehicleData.year || "-")}
 •
 R ${Number(vehicleData.price || 0).toLocaleString()}
 </p>
@@ -21112,8 +21786,8 @@ text-sm
 text-gray-500
 mt-1
 ">
-Last Enquiry:
-${formatSATime(v.created_at)}
+${requestedLeadRef.type === "crm" ? "Conversation" : "Last Enquiry"}:
+${escapeHtmlAttr(formatSATime(v.created_at))}
 </p>
 
 <div class="
@@ -21174,61 +21848,6 @@ No vehicles linked to this lead
 
 </div>
 
-<div class="
-rounded-[18px]
-bg-white
-border
-border-slate-200
-shadow-sm
-p-5
-mb-6
-">
-
-<p class="crm-section-kicker">Quick actions</p>
-
-<div class="crm-quick-actions">
-
-<button
-onclick="openLeadNotes('${lead.id}')"
-class="crm-btn-gold">
-Notes
-</button>
-
-<button
-onclick="openLeadTasks('${lead.id}')"
-class="crm-btn-navy">
-Tasks
-</button>
-
-<button
-onclick="openLeadHistory('${lead.id}')"
-class="crm-btn-navy">
-History
-</button>
-
-</div>
-
-</div>
-
-<div class="
-rounded-[18px]
-bg-white
-border
-border-slate-200
-shadow-sm
-p-5
-">
-
-<p class="crm-section-kicker">Communication</p>
-
-<button
-onclick="continueLeadConversation('${lead.id}','notes')"
-class="crm-btn-gold crm-btn-block">
-Open Notes
-</button>
-
-</div>
-
 </div>
 
 </div>
@@ -21237,10 +21856,172 @@ Open Notes
 
 await openLeadNotes(lead.id);
 await openLeadTimeline(lead.id);
+document.getElementById("crmNotesModal")?.classList.add("hidden");
+document.getElementById("crmTimelineModal")?.classList.add("hidden");
+if(requestedLeadRef.type === "crm"){
+  const profileWorkspace=previousProfileWorkspace || "overview";
+  const workspaceTab=document.querySelector(`[data-crm-profile-workspace="${profileWorkspace}"]`);
+  await window.setCRMProfileWorkspace(profileWorkspace,lead.id,workspaceTab);
+}
 
 };
 
+window.navigateCRMProfileLead = function(direction){
+ const ids = window.__CRM_PROFILE_LEAD_IDS__ || [];
+ const current = String(window.__CRM_PROFILE_ACTIVE_LEAD_ID__ || "");
+ const index = ids.indexOf(current);
+ const target = ids[index + Number(direction)];
+ if(target) window.openCRMLeadProfile(target);
+};
+
+window.setCRMProfileWorkspace = async function(section, leadId, button){
+const targets = {overview:"crmProfileOverview",conversation:"crmConversationPane",notes:"crmNotesModal",tasks:"crmTasksModal",activity:"crmTimelineModal"};
+if(!Object.prototype.hasOwnProperty.call(targets,section)) return;
+window.__CRM_PROFILE_ACTIVE_WORKSPACE__ = section;
+const profileState = history.state && typeof history.state === "object" ? { ...history.state } : {};
+if(profileState.crmLeadId){
+profileState.crmWorkspace = section;
+history.replaceState(profileState, "", window.location.href);
+}
+if(window.__CRM_CONVERSATION_REFRESH_TIMER__){clearInterval(window.__CRM_CONVERSATION_REFRESH_TIMER__);window.__CRM_CONVERSATION_REFRESH_TIMER__=null;}
+ for(const [key,id] of Object.entries(targets)) document.getElementById(id)?.classList.toggle("hidden", key !== section);
+ document.querySelectorAll(".crm-profile-workspace-tabs button").forEach(tab=>{const active=tab===button;tab.classList.toggle("is-active",active);tab.setAttribute("aria-selected",String(active));});
+ if(section==="notes") await openLeadNotes(leadId);
+ if(section==="tasks") await openLeadTasks(leadId);
+ if(section==="activity") await openLeadTimeline(leadId);
+ if(section==="conversation"){
+   await window.loadCRMLeadConversation(leadId);
+   window.__CRM_CONVERSATION_REFRESH_TIMER__=setInterval(()=>window.loadCRMLeadConversation(leadId,{silent:true}),5000);
+ }
+};
+
+window.loadCRMLeadConversation = async function(leadId,{silent=false,forceScroll=false}={}){
+ const leadRef=parseCRMLeadRef(leadId);
+ if(leadRef.type !== "crm") return;
+ const host=document.getElementById("crmConversationMessages");
+ if(!host) return;
+ const leadIdKey=String(leadRef.id);
+ const typedLeadId=crmLeadRef(leadIdKey);
+ const states=window.__CRM_CONVERSATION_LOAD_STATE__ ||= new Map();
+ let state=states.get(leadIdKey);
+ if(!state){state={lead:null,inFlight:null,seen:new Map(),attachments:new Map(),attachmentPending:new Set(),attachmentLoaded:new Set(),attachmentBusy:false};states.set(leadIdKey,state);}
+ if(state.inFlight) return state.inFlight;
+ const isCurrent=()=>host.isConnected && String(window.__CRM_PROFILE_ACTIVE_LEAD_ID__ || "")===typedLeadId && window.__CRM_PROFILE_ACTIVE_WORKSPACE__==="conversation";
+ const requestTimeoutMs=Math.max(1,Number(window.__CRM_CONVERSATION_LOAD_TIMEOUT_MS__)||20000);
+ const withTimeout=(promise,label)=>new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(new Error(`${label} timed out`)),requestTimeoutMs);
+   Promise.resolve(promise).then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});
+ });
+ const wasNearBottom=host.scrollHeight-host.scrollTop-host.clientHeight<100;
+ if(!silent) host.innerHTML='<p class="crm-conversation-loading">Loading conversation…</p>';
+ const request=(async()=>{
+   try{
+     if(!state.lead){
+       const {data:lead,error:leadError}=await withTimeout(supabase.from("crm_leads").select("id,dealer_id,buyer_id,vehicle_id,conversation_id,buyer_name").eq("id",leadIdKey).maybeSingle(),"CRM lead lookup");
+       if(leadError) throw leadError;
+       if(!lead?.conversation_id || !lead.vehicle_id || !lead.buyer_id){
+         if(isCurrent()) host.innerHTML='<p class="crm-conversation-error" role="alert">This conversation is unavailable.</p>';
+         return;
+       }
+       state.lead=lead;
+     }
+     const lead=state.lead;
+     const thread=await withTimeout(getConversationThread({conversationId:lead.conversation_id,vehicleId:lead.vehicle_id,otherUserId:lead.buyer_id,throwOnError:true}),"CRM message history");
+     if(!isCurrent()) return;
+     thread.sort((a,b)=>new Date(a.created_at || 0).getTime()-new Date(b.created_at || 0).getTime());
+     const dealerId=String(lead.dealer_id || "");
+     const seenKey=String(lead.conversation_id);
+     let seen=state.seen.get(seenKey);
+     if(!seen){seen={initialized:false,ids:new Set()};state.seen.set(seenKey,seen);}
+     const initialSnapshot=!seen.initialized;
+     const newIncoming=thread.filter(message=>String(message.receiver_id)===dealerId&&!seen.ids.has(String(message.id)));
+     const shouldNotify=!initialSnapshot&&newIncoming.length>0;
+     thread.forEach(message=>seen.ids.add(String(message.id)));
+     seen.initialized=true;
+     host.innerHTML=thread.length ? thread.map(message=>`<article class="crm-conversation-message ${String(message.sender_id)===dealerId?"is-dealership":"is-customer"}" data-crm-conversation-message="${escapeHtmlAttr(String(message.id))}"><span class="crm-conversation-sender">${String(message.sender_id)===dealerId?"Dealership":"Prospective customer"}</span><p>${escapeHtmlAttr(message.message || "")}</p><div class="crm-conversation-message-attachments" data-crm-message-attachments="${escapeHtmlAttr(String(message.id))}"></div><time>${escapeHtmlAttr(formatSATime(message.created_at))}</time></article>`).join("") : '<p class="crm-conversation-empty">No messages in this conversation yet.</p>';
+     if(forceScroll||wasNearBottom) host.scrollTop=host.scrollHeight;
+     if(shouldNotify) toast(`New message received from ${lead.buyer_name || "the customer"}`);
+
+     const unreadIncoming=thread.filter(message=>String(message.receiver_id)===dealerId&&!message.is_read&&message.id);
+     if(unreadIncoming.length){
+       const unreadIds=unreadIncoming.map(message=>message.id);
+       Promise.resolve(supabase.from("messages").update({is_read:true}).eq("receiver_id",dealerId).in("id",unreadIds).select("id"))
+         .then(async({data:readRows,error:readError})=>{
+           if(readError){console.warn("CRM conversation messages could not be marked read:",readError);return;}
+           const readIds=new Set((readRows||[]).map(message=>String(message.id)));
+           thread.forEach(message=>{if(readIds.has(String(message.id))) message.is_read=true;});
+           await window.refreshDashboardUnreadMessageBadge?.({id:dealerId});
+         }).catch(error=>console.warn("CRM conversation read state could not be refreshed:",error));
+     }
+
+     thread.forEach(message=>{
+       const messageId=String(message.id);
+       if(message.id && !state.attachmentLoaded.has(messageId) && !state.attachments.has(messageId)) state.attachmentPending.add(messageId);
+     });
+     if(!state.attachmentBusy && state.attachmentPending.size){
+       state.attachmentBusy=true;
+       (async()=>{
+         try{
+           while(state.attachmentPending.size){
+             const ids=[...state.attachmentPending];
+             state.attachmentPending.clear();
+             const files=await getMessageAttachments(ids);
+             ids.forEach(id=>state.attachmentLoaded.add(id));
+             (files||[]).forEach(file=>{
+               const id=String(file.message_id);
+               if(!state.attachments.has(id)) state.attachments.set(id,[]);
+               state.attachments.get(id).push(file);
+             });
+             if(!isCurrent()) continue;
+             ids.forEach(id=>{
+               const wrapper=[...host.querySelectorAll("[data-crm-message-attachments]")].find(node=>node.dataset.crmMessageAttachments===id);
+               if(!wrapper) return;
+               wrapper.innerHTML=(state.attachments.get(id)||[]).map(file=>file.file_type?.startsWith("image/")?`<a class="crm-conversation-attachment" href="${escapeHtmlAttr(file.file_url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtmlAttr(file.file_url)}" alt="Message attachment"></a>`:`<a class="crm-conversation-attachment" href="${escapeHtmlAttr(file.file_url)}" target="_blank" rel="noopener noreferrer">${escapeHtmlAttr(file.file_name || "Open attachment")}</a>`).join("");
+             });
+           }
+         }catch(error){console.warn("CRM conversation attachments could not be loaded:",error);}
+         finally{state.attachmentBusy=false;}
+       })();
+     }
+   }catch(error){
+     console.error("CRM conversation could not be loaded:",error);
+     if(isCurrent()) host.innerHTML=`<p class="crm-conversation-error" role="alert">Conversation could not be loaded. Please try again.</p><button type="button" class="btn btn-dark btn-sm" onclick="window.loadCRMLeadConversation(${escapeHtmlAttr(JSON.stringify(typedLeadId))})">Retry</button>`;
+   }
+ })();
+ state.inFlight=request;
+ try{return await request;}finally{if(state.inFlight===request) state.inFlight=null;}
+};
+
+window.sendCRMLeadReply = async function(leadId){
+ const leadRef=parseCRMLeadRef(leadId);
+ if(leadRef.type !== "crm") return;
+ const input=document.getElementById("crmConversationReply");
+ const button=document.getElementById("crmConversationSend");
+ const feedback=document.getElementById("crmConversationFeedback");
+ const message=input?.value?.trim();
+ if(!message || button?.disabled) return;
+ button.disabled=true;button.textContent="Sending…";if(feedback) feedback.textContent="";
+ try{
+   const {data:lead,error}=await supabase.from("crm_leads").select("conversation_id,vehicle_id,buyer_id").eq("id",leadRef.id).maybeSingle();
+   if(error || !lead?.conversation_id || !lead.vehicle_id || !lead.buyer_id) throw new Error("This conversation is unavailable.");
+   const result=await sendConversationMessage({receiverId:lead.buyer_id,vehicleId:lead.vehicle_id,conversationId:lead.conversation_id,message});
+   if(result?.error || !result?.success) throw new Error(result?.error || "Message could not be sent.");
+   input.value="";
+   toast("Message sent successfully");
+   await window.loadCRMLeadConversation(leadId,{silent:true,forceScroll:true});
+ }catch(error){
+   console.error("CRM conversation reply failed:",error);
+   toast("Message could not be sent. Check your connection and try again.");
+ }finally{
+   if(button?.isConnected){button.disabled=false;button.textContent="Send Reply";}
+ }
+};
+
 window.openLeadTasks = async function(leadId){
+const leadRef=parseCRMLeadRef(leadId);
+
+const safeLeadId =
+escapeHtmlAttr(JSON.stringify(String(leadId ?? "")));
 
 const modal =
 document.getElementById(
@@ -21255,7 +22036,7 @@ const { data:tasks } =
 await supabase
 .from("crm_tasks")
 .select("*")
-.eq("lead_id", leadId)
+.eq("lead_id", leadRef.id)
 .order("created_at",{ascending:false});
 
 modal.innerHTML = `
@@ -21311,14 +22092,14 @@ font-medium
 ${t.completed ? 'line-through text-gray-400' : 'text-[#0A192F]'}
 overflow-wrap-anywhere
 ">
-${t.title}
+${escapeHtmlAttr(t.title || "Untitled task")}
 </p>
 
 <p class="
 text-xs
 text-gray-500
 ">
-${formatSATime(t.due_date)}
+${escapeHtmlAttr(formatSATime(t.due_date))}
 </p>
 
 </div>
@@ -21346,7 +22127,7 @@ Completed
 }
 
 <button
-onclick="toggleCRMTask('${t.id}', ${t.completed})"
+onclick="toggleCRMTask(${escapeHtmlAttr(JSON.stringify(String(t.id ?? "")))}, ${t.completed === true})"
 class="
 btn
 ${t.completed ? 'btn-dark' : 'btn-gold'}
@@ -21382,7 +22163,7 @@ class="dashboard-input"
 <div class="mt-4">
 
 <button
-onclick="saveCRMTask('${leadId}')"
+onclick="saveCRMTask(${safeLeadId})"
 class="btn btn-gold">
 Add Task
 </button>
@@ -21396,6 +22177,7 @@ Add Task
 };
 
 window.saveCRMTask = async function(leadId){
+const leadRef=parseCRMLeadRef(leadId);
 
 const title =
 document
@@ -21415,27 +22197,40 @@ await supabase.auth.getUser();
 
 if(!userData?.user) return;
 
-await supabase
+const {data:task,error:taskError} = await supabase
 .from("crm_tasks")
 .insert({
 
-lead_id: leadId,
+lead_id: leadRef.id,
 dealer_id: userData.user.id,
 title,
 due_date: dueDate
 
-});
+})
+.select("id")
+.single();
 
-await supabase
-.from("crm_notifications")
-.insert({
+if(taskError || !task?.id){
+  console.error("Failed to save CRM follow-up task:",taskError);
+  toast("Failed to save follow-up task");
+  return;
+}
+window.invalidateCRMLeadCache();
 
-lead_id: leadId,
-dealer_id: userData.user.id,
-title: "Follow Up Scheduled",
-message: `${title} - Due ${dueDate}`
-
-});
+if(leadRef.type === "enquiry"){
+  const {error:notificationError} = await supabase.rpc(
+    "create_dealer_crm_notification",
+    {
+      p_enquiry_id: leadRef.id,
+      p_event: "follow_up_scheduled",
+      p_task_id: task.id
+    }
+  );
+  if(notificationError){
+    console.warn("Follow-up notification failed:",notificationError);
+    toast("Follow-up task saved, but its notification could not be created");
+  }
+}
 
 await openLeadTasks(leadId);
 
@@ -21449,6 +22244,8 @@ await supabase
 completed: !current
 })
 .eq("id", id);
+
+window.invalidateCRMLeadCache();
 
 const { data:task } =
 await supabase
@@ -21643,6 +22440,10 @@ CRM NOTES
 ========================================= */
 
 window.openLeadNotes = async function(leadId){
+const leadRef=parseCRMLeadRef(leadId);
+
+const safeLeadId =
+escapeHtmlAttr(JSON.stringify(String(leadId ?? "")));
 
 const modal =
 document.getElementById(
@@ -21657,7 +22458,7 @@ const { data:notes } =
 await supabase
 .from("crm_notes")
 .select("*")
-.eq("lead_id", leadId)
+.eq(leadRef.type === "crm" ? "crm_lead_id" : "lead_id", leadRef.id)
 .order("created_at",{ascending:false});
 
 modal.innerHTML = `
@@ -21736,19 +22537,27 @@ text-xs
 text-gray-500
 whitespace-nowrap
 ">
-${formatSATime(n.created_at)}
+${escapeHtmlAttr(formatSATime(n.created_at))}
 </span>
 
 </div>
 
-<p class="
+<p id="crmNoteDisplay-${escapeHtmlAttr(String(n.id))}" class="
 text-sm
 leading-relaxed
 text-slate-700
 overflow-wrap-anywhere
 ">
-${n.note}
+${escapeHtmlAttr(n.note || "")}
 </p>
+
+<div class="flex justify-end gap-2 mt-2">
+<button type="button" class="btn btn-dark" onclick="document.getElementById('crmNoteDisplay-${escapeHtmlAttr(String(n.id))}').classList.add('hidden');document.getElementById('crmNoteEditor-${escapeHtmlAttr(String(n.id))}').classList.remove('hidden')">Edit</button>
+</div>
+<div id="crmNoteEditor-${escapeHtmlAttr(String(n.id))}" class="hidden mt-2">
+<textarea id="crmEditNote-${escapeHtmlAttr(String(n.id))}" class="w-full min-h-[90px] rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">${escapeHtmlAttr(n.note || "")}</textarea>
+<div class="flex justify-end gap-2 mt-2"><button type="button" class="btn btn-dark" onclick="cancelLeadNoteEdit(${safeLeadId})">Cancel</button><button type="button" class="btn btn-primary" onclick="updateLeadNote(${safeLeadId},${escapeHtmlAttr(JSON.stringify(String(n.id)))})">Save Changes</button></div>
+</div>
 
 </div>
 
@@ -21793,7 +22602,7 @@ justify-end
 ">
 
 <button
-onclick="saveLeadNote('${leadId}')"
+onclick="saveLeadNote(${safeLeadId})"
 class="
 h-9
 px-4
@@ -21821,6 +22630,7 @@ await restoreCrmNoteDraft(leadId);
 CRM HISTORY
 ========================================= */
 window.openLeadHistory = async function(leadId){
+const leadRef=parseCRMLeadRef(leadId);
 
 const modal =
 document.getElementById(
@@ -21835,7 +22645,7 @@ const { data:history } =
 await supabase
 .from("crm_status_history")
 .select("*")
-.eq("lead_id", leadId)
+.eq(leadRef.type === "crm" ? "crm_lead_id" : "lead_id", leadRef.id)
 .order("created_at",{ascending:false});
 
 modal.innerHTML = `
@@ -21879,9 +22689,9 @@ p-3
 ">
 
 <p>
-${h.old_status || "new"}
+${escapeHtmlAttr(h.old_status || "new")}
 →
-${h.new_status || ""}
+${escapeHtmlAttr(h.new_status || "")}
 </p>
 
 <p class="
@@ -21889,7 +22699,7 @@ text-xs
 text-gray-500
 mt-2
 ">
-${formatSATime(h.created_at)}
+${escapeHtmlAttr(formatSATime(h.created_at))}
 </p>
 
 </div>
@@ -21909,6 +22719,17 @@ ${formatSATime(h.created_at)}
 
 window.continueLeadConversation =
 async function(leadId,type){
+
+const leadRef=parseCRMLeadRef(leadId);
+if(leadRef.type === "crm"){
+  const {data:lead}=await supabase.from("crm_leads").select("*").eq("id",leadRef.id).single();
+  if(!lead) return;
+  if(type === "message" && lead.conversation_id){
+    sessionStorage.setItem("hufaOpenConversation",JSON.stringify({conversation_id:lead.conversation_id,vehicle_id:lead.vehicle_id,other_user_id:lead.buyer_id}));
+    navigate("/messages");
+  }else if(type === "notes") await openLeadNotes(leadId);
+  return;
+}
 
 const { data:lead } =
 await supabase
@@ -21955,10 +22776,11 @@ block:"start"
 };
 
 window.openLeadTimeline = async function(leadId){
+const leadRef=parseCRMLeadRef(leadId);
 
 const panel =
 document.getElementById(
-"crmTimelineModal"
+"crmTimelineContent"
 );
 
 if(!panel) return;
@@ -21972,19 +22794,19 @@ tasksRes
 supabase
 .from("crm_status_history")
 .select("*")
-.eq("lead_id", leadId)
+.eq(leadRef.type === "crm" ? "crm_lead_id" : "lead_id", leadRef.id)
 .order("created_at",{ascending:false}),
 
 supabase
 .from("crm_notes")
 .select("*")
-.eq("lead_id", leadId)
+.eq(leadRef.type === "crm" ? "crm_lead_id" : "lead_id", leadRef.id)
 .order("created_at",{ascending:false}),
 
 supabase
 .from("crm_tasks")
 .select("*")
-.eq("lead_id", leadId)
+.eq("lead_id", leadRef.id)
 .order("created_at",{ascending:false})
 
 ]);
@@ -22062,7 +22884,7 @@ item.type === "Status"
 : "bg-slate-100 border border-slate-300 text-slate-600"
 }
 ">
-${item.type}
+${escapeHtmlAttr(item.type)}
 </span>
 
 <div class="min-w-0 flex-1">
@@ -22074,7 +22896,7 @@ font-medium
 leading-snug
 overflow-wrap-anywhere
 ">
-${item.text}
+${escapeHtmlAttr(item.text || "")}
 </p>
 
 <p class="
@@ -22085,7 +22907,7 @@ whitespace-nowrap
 overflow-hidden
 text-ellipsis
 ">
-${formatSATime(item.date)}
+${escapeHtmlAttr(formatSATime(item.date))}
 </p>
 
 </div>
@@ -22188,11 +23010,11 @@ text-[#0A192F]
 leading-snug
 overflow-wrap-anywhere
 ">
-${n.title || "Notification"}
+${escapeHtmlAttr(n.title || "Notification")}
 </h4>
 
 <button
-onclick="markCRMNotificationRead('${n.id}')"
+onclick="markCRMNotificationRead(${escapeHtmlAttr(JSON.stringify(String(n.id ?? "")))})"
 class="
 shrink-0
 h-8
@@ -22211,11 +23033,11 @@ Read
 </div>
 
 <p class="text-sm text-gray-500 overflow-wrap-anywhere">
-${n.message || ""}
+${escapeHtmlAttr(n.message || "")}
 </p>
 
 <p class="text-xs text-gray-400 mt-1.5">
-${formatSATime(n.created_at)}
+${escapeHtmlAttr(formatSATime(n.created_at))}
 </p>
 
 </div>
@@ -26432,7 +27254,11 @@ try{
             sessionStorage.setItem("crmConversationLead", JSON.stringify({
               user_id:result.user_id,
               other_user_id:result.user_id,
-              vehicle_id:result.vehicle_id
+              seller_id:result.seller_id,
+              vehicle_id:result.vehicle_id,
+              conversation_id:result.conversationId,
+              lead_message:result.lead_message,
+              phone:result.phone
             }));
             navigate("/messages");
           }catch(error){
@@ -26650,7 +27476,11 @@ try{
         sessionStorage.setItem("crmConversationLead", JSON.stringify({
           user_id:result.user_id,
           other_user_id:result.user_id,
-          vehicle_id:result.vehicle_id
+          seller_id:result.seller_id,
+          vehicle_id:result.vehicle_id,
+          conversation_id:result.conversationId,
+          lead_message:result.lead_message,
+          phone:result.phone
         }));
         navigate("/messages");
       }catch(error){
@@ -27810,6 +28640,29 @@ return;
 
 await refreshDashboardRealtime();
 
+}, 250);
+
+}
+);
+
+/* Refresh the cached synthetic-interest rows when a buyer changes
+   vehicle_interest for this seller's inventory. */
+dashboardRealtime.on(
+"postgres_changes",
+{
+event:"*",
+schema:"public",
+table:"vehicle_interest"
+},
+async payload=>{
+
+const interest = payload.new || payload.old;
+if(!vehicleIds.includes(interest?.vehicle_id)) return;
+
+clearTimeout(dashboardRefreshTimer);
+dashboardRefreshTimer = setTimeout(async()=>{
+if(document.hidden) return;
+await refreshDashboardRealtime();
 }, 250);
 
 }

@@ -137,15 +137,18 @@ const FUEL_PATTERNS = [
 ];
 
 const TRANS_PATTERNS = [
+  { canon: "E-CVT",      re: /\be[- ]?cvt\b/gi },
+  { canon: "DHT",        re: /(?:^|[^a-z])\d*dht\b/gi },
+  { canon: "DCT",        re: /(?:^|[^a-z])\d*dct\b/gi },
+  { canon: "CVT",        re: /\bcvt\b/gi },
+  { canon: "8-speed",    re: /\b8[ -]speed\b/gi },
+  { canon: "6-speed",    re: /\b6[ -]speed\b/gi },
+  { canon: "5-speed",    re: /\b5[ -]speed\b/gi },
   { canon: "Automatic", re: /\b(automatics?|auto|automatic transmission)\b/g },
   { canon: "Manual",    re: /\b(manuals?|stick shift)\b/g }
 ];
 
-const DRIVE_PATTERNS = [
-  { canon: "AWD", re: /\b(4x4|4wd|awd|all[- ]wheel drive|four[- ]wheel drive|4 by 4)\b/g },
-  { canon: "FWD", re: /\b(fwd|front[- ]wheel drive)\b/g },
-  { canon: "RWD", re: /\b(rwd|rear[- ]wheel drive)\b/g }
-];
+import { parseDriveSearchIntent } from "./driveType.js";
 
 /* Preference concepts — soft ranking signals only. */
 const PREF_PATTERNS = [
@@ -632,12 +635,10 @@ export function parseSearchIntent(rawQuery){
     p.re.lastIndex = 0;
   }
 
-  for(const p of DRIVE_PATTERNS){
-    if(p.re.test(normalized)){
-      if(!intent.drive) intent.drive = p.canon;
-      matchedSpansFromPattern(normalized, p.re, consumedSpans);
-    }
-    p.re.lastIndex = 0;
+  const driveIntent = parseDriveSearchIntent(normalized);
+  if(driveIntent){
+    intent.drive = driveIntent.values.length === 1 ? driveIntent.values[0] : driveIntent.values;
+    consumedSpans.push({ start: driveIntent.start, end: driveIntent.end });
   }
 
   /* ---------- 4. SEATS ---------- */
@@ -749,7 +750,6 @@ function buildCleanedQuery(normalized, spans){
     ...BODY_PATTERNS.map(p => p.re),
     ...FUEL_PATTERNS.map(p => p.re),
     ...TRANS_PATTERNS.map(p => p.re),
-    ...DRIVE_PATTERNS.map(p => p.re),
     ...FLAG_PATTERNS.map(([, re]) => re),
     CONDITION_NEW_RE,
     CONDITION_USED_RE,

@@ -4,12 +4,12 @@ const PLACEHOLDER = asset("/placeholder.png");
 
 import {
 supabase,
-createVehicleInterest,
 createFinanceApplication,
 getUserProfile,
 sendConversationMessage
 } from "../js/api.js";
 import { navigate } from "../js/router.js";
+import { rememberAuthReturn, clearAuthReturn } from "../js/authReturn.js";
 import {
 openImage,
 showModal,
@@ -43,6 +43,7 @@ import { ensureScript } from "../js/cdnLoader.js";
 const contactEnquirySubmissionsInFlight = new Set();
 const contactEnquiryRecoveryStates = new Map();
 const interestSubmissionStates = new Map();
+const interestSubmissionProfiles = new Map();
 
 function contactEnquiryRecoveryKey(buyerId, vehicleId, sellerId){
   return `${String(buyerId)}:${String(vehicleId)}:${String(sellerId)}`;
@@ -68,6 +69,28 @@ function contactEnquiryPayloadMatches(first, second){
 
 function interestSubmissionKey(vehicleId){
   return String(vehicleId || "");
+}
+
+function validInterestEmail(value){
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
+}
+
+function validInterestPhone(value){
+  const normalized=String(value || "").trim().replace(/[^\d+]/g,"");
+  return /^(?:\+[1-9][0-9]{6,14}|0[1-9][0-9]{8})$/.test(normalized);
+}
+
+function interestContactPreferenceError(method,profile,user){
+  if(method === "message") return user ? "" : "Please sign in to continue.";
+  if(method === "whatsapp" || method === "call"){
+    const phone=profile?.phone || profile?.mobile || "";
+    return validInterestPhone(phone) ? "" : "Please update your phone number in your profile before choosing this option.";
+  }
+  if(method === "email"){
+    const email=profile?.email || user?.email || "";
+    return validInterestEmail(email) ? "" : "Please update your email address in your profile before choosing this option.";
+  }
+  return "Please choose a contact preference.";
 }
 
 async function verifyVehicleSeller(vehicleId, sellerId){
@@ -226,6 +249,8 @@ dealershipName,
 
 sellerName,
 
+hasDisplayName: isDealer ? !!dealershipName : !!sellerName,
+
 initials:
 computeSellerInitials(profile),
 
@@ -267,17 +292,32 @@ buildSocialLinks(profile?.social_links || {})
    stay empty until the migration exists. */
 
 const SELLER_BASE_COLUMNS =
-"dealership_logo, avatar_url, dealership_name, name, surname, account_type, phone, province";
+"dealership_logo, avatar_url, dealership_name, name, surname, account_type, province";
 
 const SELLER_EXTENDED_COLUMNS =
 SELLER_BASE_COLUMNS +
-", dealership_email, dealership_address, social_links";
+", phone, dealership_email, dealership_address, social_links";
 
-async function fetchSellerIdentity(sellerId){
+const sellerIdentityCache = new Map();
+const sellerIdentityRequests = new Map();
+let vehicleSellerRequestSequence = 0;
 
-if(!sellerId){
-return null;
+function isCurrentVehicleSellerRequest(requestSequence, currentSequence, vehicleId, card){
+return requestSequence === currentSequence &&
+  !!card &&
+  card.dataset.vehicleId === String(vehicleId || "");
 }
+
+async function fetchSellerIdentity(sellerId, options={}){
+
+const returnResult = result => options.withStatus ? result : result.identity;
+if(!sellerId) return returnResult({identity:null,status:"missing",error:null});
+const key = String(sellerId);
+if(sellerIdentityCache.has(key)) return returnResult(sellerIdentityCache.get(key));
+
+let pending = sellerIdentityRequests.get(key);
+if(!pending){
+pending = (async()=>{
 
 async function loadProfile(columns){
 
@@ -288,15 +328,34 @@ await supabase
 .from("profiles")
 .select(columns)
 .eq("id", sellerId)
-.maybeSingle();
+.limit(2);
 
 if(error){
+console.warn("Seller profile lookup failed:", {
+  sellerId:key,
+  columns,
+  code:error.code || null,
+  status:error.status || null,
+  message:error.message || "Profile request failed"
+});
 return { error };
 }
 
-return { data };
+if(!Array.isArray(data)){
+  return {error:{code:"SELLER_PROFILE_INVALID_RESPONSE",message:"Profile query did not return a row list"}};
+}
+if(data.length > 1){
+  return {error:{code:"SELLER_PROFILE_AMBIGUOUS",message:"Multiple profiles match this seller ID"}};
+}
+return {data:data[0] || null};
 
 }catch(err){
+
+console.warn("Seller profile request threw:", {
+  sellerId:key,
+  columns,
+  message:err?.message || String(err)
+});
 
 return { error: err };
 
@@ -306,39 +365,57 @@ return { error: err };
 
 /* Preferred: full identity incl. Phase 2 fields. */
 
-let result =
-await loadProfile(SELLER_EXTENDED_COLUMNS);
+const base = await loadProfile(SELLER_BASE_COLUMNS);
+if(base.error) return {identity:null,status:"error",error:base.error};
+if(!base.data) return {identity:null,status:"missing",error:null};
 
-/* Fallback: base columns only (pre-migration DB).
-   resolveSellerIdentity treats missing dealership
-   contact/social fields as empty â€” the card and
-   brochure still render logo + name as before. */
-
-if(result.error || !result.data){
-
-const base =
-await loadProfile(SELLER_BASE_COLUMNS);
-
-if(base.error){
-
-console.warn(
-"Seller identity lookup failed:",
-base.error
-);
-
-return null;
-
+let profile = base.data;
+if(base.data.account_type === "dealer"){
+  const extended = await loadProfile(SELLER_EXTENDED_COLUMNS);
+  if(!extended.error && extended.data){
+    profile = {...base.data,...extended.data};
+  }else if(extended.error){
+    console.warn("Optional dealership contact fields could not be loaded:", {
+      sellerId:key,
+      code:extended.error.code || null,
+      status:extended.error.status || null,
+      message:extended.error.message || "Optional profile fields unavailable"
+    });
+  }
 }
 
-if(!base.data){
-return null;
+return {identity:resolveSellerIdentity(profile),status:"success",error:null};
+
+})();
+sellerIdentityRequests.set(key,pending);
 }
 
-return resolveSellerIdentity(base.data);
-
+let result;
+let timeoutId = null;
+try{
+  result = await Promise.race([
+    pending,
+    new Promise(resolve => {
+      timeoutId = setTimeout(() => resolve({
+        identity:null,
+        status:"error",
+        error:{name:"SellerLookupTimeout",message:"Seller profile request timed out"}
+      }),12000);
+    })
+  ]);
+  if(result.status === "error" && result.error?.name === "SellerLookupTimeout" &&
+     sellerIdentityRequests.get(key) === pending){
+    sellerIdentityRequests.delete(key);
+  }
+}catch(error){
+  result = {identity:null,status:"error",error};
+}finally{
+  if(timeoutId !== null) clearTimeout(timeoutId);
+  if(sellerIdentityRequests.get(key) === pending) sellerIdentityRequests.delete(key);
 }
 
-return resolveSellerIdentity(result.data);
+if(result.status !== "error") sellerIdentityCache.set(key,result);
+return returnResult(result);
 
 }
 
@@ -422,6 +499,21 @@ updateInterestedState(id);
 
 maybeCompletePendingInterest(id);
 
+if(new URLSearchParams(window.location.search).get("action") === "message"){
+  const { data:authData } = await supabase.auth.getUser();
+  if(authData?.user && data.seller_id){
+    clearAuthReturn();
+    history.replaceState(history.state, "", `${window.location.pathname}?id=${encodeURIComponent(id)}`);
+    await window.messageSeller(id, data.seller_id);
+  }
+}
+if(new URLSearchParams(window.location.search).get("action") === "interest"){
+  const { data:authData } = await supabase.auth.getUser();
+  if(authData?.user){
+    history.replaceState(history.state, "", `${window.location.pathname}?id=${encodeURIComponent(id)}`);
+  }
+}
+
 
 /* ========================== */
 /* ðŸ”¥ LOAD RECENTLY VIEWED */
@@ -487,7 +579,7 @@ return `
 
 <div class="
 grid
-lg:grid-cols-[1.42fr_0.58fr]
+vehicle-detail-layout
 gap-4
 xl:gap-5
 2xl:gap-6
@@ -655,11 +747,22 @@ if(v.images && v.images.length){
 imageList = images;
 currentImageIndex = 0;
 
+const isCommercialVehicle = v.commercial_vehicle === true || v.vehicle_category === "Commercial Vehicle";
+const formatCapacity = value => value === null || value === undefined || value === ""
+  ? null
+  : `${Number(value).toLocaleString("en-ZA")} kg`;
+const commercialSpecificationRows = isCommercialVehicle ? [
+  specRow("Commercial Category", v.commercial_category),
+  specRow("Cab Configuration", v.cab_configuration),
+  specRow("Payload Capacity", formatCapacity(v.payload_capacity_kg)),
+  specRow("Towing Capacity", formatCapacity(v.towing_capacity_kg))
+].join("") : "";
+
 document.getElementById("vehicleBox").innerHTML = `
 
 <div class="
 grid
-lg:grid-cols-[1.42fr_0.58fr]
+vehicle-detail-layout
 gap-4
 xl:gap-5
 2xl:gap-6
@@ -899,13 +1002,13 @@ pointer-events-none
     <!-- HERO -->
 
     <!-- PREMIUM HERO SECTION -->
-<div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pt-1">
+<div class="vehicle-detail-hero pt-1">
 
   <!-- LEFT SIDE -->
   <div class="space-y-3">
 
     <!-- TITLE -->
-    <h1 class="
+<h1 class="vehicle-detail-title
 text-2xl
 sm:text-3xl
 md:text-4xl
@@ -1008,7 +1111,7 @@ ${v.commercial_vehicle ? `<span class="chip">Commercial Vehicle</span>` : ""}
   </div>
 
   <!-- RIGHT SIDE -->
-  <div class="vehicle-detail-price-actions text-left md:text-right space-y-3">
+<div class="vehicle-detail-price-actions text-left space-y-3">
 
     <!-- PRICE -->
 <div class="space-y-2">
@@ -1101,7 +1204,7 @@ R ${Number(v.price || 0).toLocaleString()}
 </div>
 
 <!-- ACTION BUTTONS -->
-<div class="vehicle-detail-action-group">
+<div class="vehicle-detail-action-group vehicle-detail-secondary-actions" aria-label="Vehicle actions">
 
 <!-- Save â€” styled like the Browse card action buttons -->
 <button
@@ -1121,7 +1224,7 @@ aria-label="Save vehicle"
 <!-- Compare â€” styled like the Browse card action buttons -->
 <label
 onclick="event.stopPropagation()"
-class="vehicle-detail-icon-action rounded-full border flex items-center justify-center cursor-pointer transition-all ${getCompare().includes(v.id) ? 'border-[#3B82F6] bg-[#3B82F6]/10 active' : 'border-slate-200 bg-white hover:border-[#3B82F6]'}"
+class="vehicle-detail-icon-action vehicle-compare-action rounded-full border flex items-center justify-center cursor-pointer transition-all ${getCompare().includes(v.id) ? 'border-[#3B82F6] bg-[#3B82F6]/10 active' : 'border-slate-200 bg-white hover:border-[#3B82F6]'}"
 title="Compare Vehicle"
 aria-label="Compare vehicle"
 role="checkbox"
@@ -1136,21 +1239,35 @@ onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.
 <span>Compare</span>
 </label>
 
+${v.seller_type === "dealer" ? `
+<div class="vehicle-interest-controls vehicle-interest-control">
 <!-- Interested â€” registers real interest tied to the signed-in
      buyer + this vehicle; feeds the dealer CRM Interested tab -->
 <button
 id="interestedBtn"
 type="button"
 onclick="markInterested('${v.id}')"
-class="vehicle-detail-interest-action flex items-center justify-center gap-1.5 text-[13px] rounded-xl px-5 py-3 font-semibold transition-all border ${interestedBtnClasses(false)}"
-title="Interested in this vehicle"
+class="vehicle-detail-interest-action flex items-center justify-center gap-1.5 text-[13px] rounded-xl font-semibold transition-all border ${interestedBtnClasses(false)}"
+title="Show interest in this vehicle"
+aria-label="Show interest in this vehicle"
+aria-pressed="false"
 >
-<i data-lucide="hand-heart" class="w-3.5 h-3.5"></i>
+<i data-lucide="handshake" class="w-4 h-4" aria-hidden="true"></i>
 <svg class="vehicle-interest-sent-icon hidden" data-interest-sent-icon viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
-<span class="vehicle-interest-label">Interested</span>
+<span class="sr-only vehicle-interest-label">Interested</span>
 </button>
 
+<div class="vehicle-interest-help-wrap">
+<button type="button" class="vehicle-interest-help" aria-label="About showing interest" aria-expanded="false" aria-controls="vehicleInterestHelp" onclick="toggleVehicleInterestHelp(event)">i</button>
+<div id="vehicleInterestHelp" class="vehicle-interest-help-popover" role="tooltip" hidden>Selecting Interested notifies the seller that you’re interested and invites them to contact you.</div>
+</div>
+</div>
+` : ""}
+
+</div>
+
 ${v.seller_id ? `
+<div class="vehicle-detail-action-group vehicle-detail-primary-actions" aria-label="Contact actions">
 <button
 type="button"
 onclick="messageSeller('${v.id}','${v.seller_id}')"
@@ -1160,11 +1277,14 @@ class="btn btn-dark vehicle-detail-contact-action flex items-center justify-cent
 <span>Message Seller</span>
 </button>
 <button
+type="button"
 onclick="openEnquiry('${v.id}','${v.seller_id}')"
 class="btn btn-dark vehicle-detail-contact-action flex items-center justify-center gap-1.5 text-[13px]"
+title="Send an enquiry about this vehicle"
+aria-label="Send an enquiry to the seller about this vehicle"
 >
-<i data-lucide="phone" class="w-3.5 h-3.5"></i>
-<span>Contact Seller</span>
+<i data-lucide="mail" class="w-3.5 h-3.5" aria-hidden="true"></i>
+<span>Send Enquiry</span>
 </button>
 ` : ""}
 
@@ -1217,21 +1337,7 @@ ${specRow("Seats", v.seats)}
 ${specRow("Warranty", v.warranty)}
 ${specRow("Service History", v.service_history ? "Available" : null)}
 
-${specRow("Commercial Category", v.commercial_category)}
-
-${specRow(
-  "Payload Capacity",
-  v.payload_capacity_kg
-    ? v.payload_capacity_kg + " kg"
-    : null
-)}
-
-${specRow(
-  "Towing Capacity",
-  v.towing_capacity_kg
-    ? v.towing_capacity_kg + " kg"
-    : null
-)}
+${commercialSpecificationRows}
 
 </div>
 
@@ -1301,7 +1407,6 @@ text-[#08111F]
   <!-- RIGHT -->
 <div class="
 w-full
-lg:max-w-[400px]
 min-w-0
 ">
 
@@ -1784,6 +1889,8 @@ flex-shrink-0
 
 <div
 id="vehicleSellerName"
+role="status"
+aria-live="polite"
 class="
 font-black
 text-[15px]
@@ -1921,15 +2028,28 @@ View Seller
 
 `;
 
+initVehicleInterestHelp();
+
+/* Start seller lookup immediately after the card markup exists so an
+   unrelated finance or feature initializer cannot strand its skeleton. */
+hydrateVehicleSellerIdentity(v).catch(error => {
+  console.warn("Seller card rendering failed:", {vehicleId:v?.id,message:error?.message || String(error)});
+  const card = document.getElementById("vehicleSellerCard");
+  if(!card || card.dataset.vehicleId !== String(v?.id || "")) return;
+  card.dataset.sellerLookupStatus = "error";
+  const name = document.getElementById("vehicleSellerName");
+  const sub = document.getElementById("vehicleSellerSub");
+  const avatar = document.getElementById("vehicleSellerAvatar");
+  if(name) name.textContent = "Seller information could not be loaded";
+  if(sub){ sub.textContent = "Seller details could not be displayed. Please try again later."; sub.classList.remove("hidden"); }
+  if(avatar){ avatar.textContent = ""; avatar.classList.add("hidden"); }
+});
+
 initFinance(v.price);
 
 initAffordabilityMatch(v);
 
 renderVehicleFeatures(v);
-
-/* PHASE 18 â€” hydrate the seller identity card
-   from the vehicle's existing seller profile. */
-hydrateVehicleSellerIdentity(v);
 
 /* SINGLE SOURCE OF TRUTH GALLERY STATE */
 updateActiveThumb();
@@ -2791,7 +2911,7 @@ const { data:userData } = await supabase.auth.getUser();
 const user = userData?.user;
 
 if(!user){
-toast("Please login to contact seller");
+toast("Please log in to send an enquiry");
 navigate("/login");
 return;
 }
@@ -2801,7 +2921,7 @@ showModal(`
 <div class="modal-box space-y-3">
 
 <h2 class="text-xl font-bold">
-Contact Seller
+Send Enquiry
 </h2>
 
 <input id="enqName" placeholder="Your name" class="w-full border p-2">
@@ -2847,7 +2967,8 @@ window.messageSeller = async function(vehicleId, sellerId){
   const user = userData?.user;
   if(!user){
     toast("Please login to message the seller");
-    navigate("/login");
+    const returnTo = rememberAuthReturn(`/vehicle?id=${encodeURIComponent(vehicleId)}&action=message`);
+    navigate(returnTo ? `/login?returnTo=${encodeURIComponent(returnTo)}` : "/login");
     return;
   }
 
@@ -2870,6 +2991,11 @@ window.messageSeller = async function(vehicleId, sellerId){
     toast("You cannot message yourself about your vehicle");
     return;
   }
+
+  const { data:existingConversation, error:conversationLookupError } = await supabase
+    .from("conversations").select("id")
+    .eq("buyer_id", user.id).eq("seller_id", actualSellerId).eq("vehicle_id", vehicle.id)
+    .maybeSingle();
 
   const identity = await fetchSellerIdentity(actualSellerId);
   const sellerName = identity?.isDealer
@@ -2906,6 +3032,12 @@ window.messageSeller = async function(vehicleId, sellerId){
   const sendButton = document.getElementById("messageSellerSend");
   const status = document.getElementById("messageSellerStatus");
   const openThread = document.getElementById("messageSellerOpenThread");
+  if(existingConversation?.id){
+    openThread.classList.remove("hidden");
+    status.textContent = "Your conversation history is available in Messages.";
+  }else if(conversationLookupError){
+    status.textContent = "Your message can still be sent, but existing conversation history could not be checked.";
+  }
   document.getElementById("messageSellerClose").onclick = () => closeModal();
   openThread.onclick = () => {
     sessionStorage.setItem("hufaOpenConversation", JSON.stringify({
@@ -2943,7 +3075,9 @@ window.messageSeller = async function(vehicleId, sellerId){
       return;
     }
     status.textContent = "";
-    toastSuccess("Message sent successfully", "Your message has been delivered.");
+    toastSuccess("Message sent successfully", result.notificationError
+      ? "Your message was saved. The seller notification could not be sent."
+      : "Your message was saved.");
     input.disabled = true;
     sendButton.classList.add("hidden");
     openThread.classList.remove("hidden");
@@ -2990,7 +3124,7 @@ return;
 
 const vehicleCheck = await verifyVehicleSeller(vehicleId, sellerId);
 if(!vehicleCheck.ok){
-  console.warn("Contact Seller vehicle/seller validation failed:", vehicleCheck.reason, vehicleCheck.error || "");
+  console.warn("Send Enquiry vehicle/seller validation failed:", vehicleCheck.reason, vehicleCheck.error || "");
   toast("Could not verify this vehicle and seller. Please refresh and try again.");
   return;
 }
@@ -3872,23 +4006,28 @@ document.getElementById(
 "vehicleSellerCard"
 );
 
-const avatar = document.getElementById("vehicleSellerAvatar");
-const nameEl = document.getElementById("vehicleSellerName");
-const subEl = document.getElementById("vehicleSellerSub");
-const contactBox = document.getElementById("vehicleSellerContact");
-const socialBox = document.getElementById("vehicleSellerSocial");
+let avatar = document.getElementById("vehicleSellerAvatar");
+let nameEl = document.getElementById("vehicleSellerName");
+let subEl = document.getElementById("vehicleSellerSub");
+let contactBox = document.getElementById("vehicleSellerContact");
+let socialBox = document.getElementById("vehicleSellerSocial");
 
 if(!card){
 return;
 }
 
+const requestSequence = ++vehicleSellerRequestSequence;
+card.dataset.vehicleId = String(v?.id || "");
+card.dataset.sellerLookupStatus = "loading";
+
 if(!v?.seller_id){
 
 /* No seller on this vehicle â€” hide the
    card rather than show empty identity. */
+card.dataset.sellerLookupStatus = "missing";
 if(nameEl) nameEl.textContent = "Seller information unavailable";
 if(subEl){ subEl.textContent = "No seller profile is linked to this vehicle."; subEl.classList.remove("hidden"); }
-if(avatar) avatar.textContent = "HU";
+if(avatar){ avatar.textContent = ""; avatar.classList.add("hidden"); }
 return;
 
 }
@@ -3898,11 +4037,24 @@ if(nameEl) nameEl.textContent = "Loading seller…";
 if(subEl){ subEl.textContent = "Seller information"; subEl.classList.remove("hidden"); }
 
 let identity = null;
+let lookupStatus = "error";
+let lookupError = null;
 try{
-  identity = await fetchSellerIdentity(v.seller_id);
+  const lookup = await fetchSellerIdentity(v.seller_id,{withStatus:true});
+  identity = lookup?.identity || null;
+  lookupStatus = lookup?.status || "error";
+  lookupError = lookup?.error || null;
 }catch(error){
   console.warn("Seller identity rendering failed:", error);
+  lookupError = error;
 }
+
+if(!isCurrentVehicleSellerRequest(
+  requestSequence,
+  vehicleSellerRequestSequence,
+  v?.id,
+  document.getElementById("vehicleSellerCard")
+)) return;
 
 /* The user may have navigated away while the
    profile was loading â€” re-check the card. */
@@ -3911,18 +4063,47 @@ document.getElementById(
 "vehicleSellerCard"
 );
 
-if(!cardNow){
+if(!isCurrentVehicleSellerRequest(requestSequence,vehicleSellerRequestSequence,v?.id,cardNow)){
 return;
 }
 
+/* The detail markup can be replaced while the profile request is in
+   flight. Keep the vehicle/request guard above, then bind updates to the
+   seller elements inside the current card instead of stale detached nodes. */
+avatar = cardNow.querySelector("#vehicleSellerAvatar");
+nameEl = cardNow.querySelector("#vehicleSellerName");
+subEl = cardNow.querySelector("#vehicleSellerSub");
+contactBox = cardNow.querySelector("#vehicleSellerContact");
+socialBox = cardNow.querySelector("#vehicleSellerSocial");
+
 if(!identity){
-if(nameEl) nameEl.textContent = "Seller information unavailable";
-if(subEl){ subEl.textContent = "Please use the seller contact actions above."; subEl.classList.remove("hidden"); }
-if(avatar) avatar.textContent = "HU";
+cardNow.dataset.sellerLookupStatus = lookupStatus;
+if(lookupStatus === "error"){
+  console.warn("Seller information unavailable after profile request failure:", {
+    vehicleId:v?.id,
+    sellerId:v?.seller_id,
+    code:lookupError?.code || null,
+    status:lookupError?.status || null,
+    message:lookupError?.message || "Profile request failed"
+  });
+}
+if(nameEl) nameEl.textContent = lookupStatus === "error"
+  ? "Seller information could not be loaded"
+  : "Seller information unavailable";
+if(subEl){
+  subEl.textContent = lookupStatus === "error"
+    ? "Seller details could not be loaded. Please try again later."
+    : "Please use the seller contact actions above.";
+  subEl.classList.remove("hidden");
+}
+if(avatar){ avatar.textContent = ""; avatar.classList.add("hidden"); }
 if(contactBox) contactBox.classList.add("hidden");
 if(socialBox) socialBox.classList.add("hidden");
 return;
 }
+
+cardNow.dataset.sellerLookupStatus = "success";
+if(avatar) avatar.classList.remove("hidden");
 
 /* PHASE 19 â€” the seller identity card was a
    DEALERSHIP-only card. PHASE 4 â€” private
@@ -3934,7 +4115,7 @@ if(!identity.isDealer){
 
 if(nameEl){
 nameEl.textContent =
-identity.sellerName || "Private Seller";
+identity.sellerName || "Seller name unavailable";
 }
 
 if(subEl){
@@ -3949,7 +4130,7 @@ if(avatar){
 if(identity.imageUrl){
 
 window.__VEHICLE_SELLER_INITIALS__ =
-identity.initials || "HU";
+identity.hasDisplayName ? identity.initials : "";
 
 avatar.innerHTML =
 `<img
@@ -3961,8 +4142,8 @@ onerror="window.__vehicleSellerAvatarFallback(this)"
 
 }else{
 
-avatar.textContent =
-identity.initials || "HU";
+avatar.textContent = identity.hasDisplayName ? identity.initials : "";
+if(!identity.hasDisplayName) avatar.classList.add("hidden");
 
 }
 
@@ -3983,7 +4164,7 @@ const dealershipDisplayName =
    hide the card instead of leaving an empty
    container behind. Nothing is hard-coded. */
 if(!dealershipDisplayName && !identity.imageUrl){
-  if(nameEl) nameEl.textContent = "Dealership profile unavailable";
+  if(nameEl) nameEl.textContent = "Dealership information unavailable";
 }
 
 /* PHASE 19 â€” dealership name ONLY, loaded
@@ -3992,7 +4173,7 @@ if(!dealershipDisplayName && !identity.imageUrl){
    seller's first name / surname / full personal
    name must never appear in this section. */
 if(nameEl){
-nameEl.textContent = dealershipDisplayName || "Dealership profile";
+nameEl.textContent = dealershipDisplayName || "Dealership name unavailable";
 }
 
 /* No secondary line for dealers â€” the personal
@@ -4016,7 +4197,7 @@ if(identity.imageUrl){
    can fall back cleanly (never a broken
    image box). */
 window.__VEHICLE_SELLER_INITIALS__ =
-identity.initials || "HU";
+identity.hasDisplayName ? identity.initials : "";
 
 avatar.innerHTML =
 `<img
@@ -4028,8 +4209,8 @@ onerror="window.__vehicleSellerAvatarFallback(this)"
 
 }else{
 
-avatar.textContent =
-identity.initials || "HU";
+avatar.textContent = identity.hasDisplayName ? identity.initials : "";
+if(!identity.hasDisplayName) avatar.classList.add("hidden");
 
 }
 
@@ -4156,9 +4337,9 @@ return;
 }
 
 avatar.innerHTML = "";
-
-avatar.textContent =
-window.__VEHICLE_SELLER_INITIALS__ || "HU";
+const initials = window.__VEHICLE_SELLER_INITIALS__ || "";
+avatar.textContent = initials;
+if(!initials) avatar.classList.add("hidden");
 
 };
 
@@ -5635,14 +5816,14 @@ function buildBrochureSpecs(v){
 
   add(
     "Payload Capacity",
-    brochureNumber(v.payload_capacity_kg)
+    v.payload_capacity_kg !== null && v.payload_capacity_kg !== undefined && v.payload_capacity_kg !== ""
       ? brochureNumber(v.payload_capacity_kg).toLocaleString("en-ZA") + " kg"
       : null
   );
 
   add(
     "Towing Capacity",
-    brochureNumber(v.towing_capacity_kg)
+    v.towing_capacity_kg !== null && v.towing_capacity_kg !== undefined && v.towing_capacity_kg !== ""
       ? brochureNumber(v.towing_capacity_kg).toLocaleString("en-ZA") + " kg"
       : null
   );
@@ -6888,8 +7069,9 @@ document.getElementById("interestedBtn");
 if(!btn) return;
 
 btn.className =
-"vehicle-detail-interest-action flex items-center justify-center gap-1.5 text-[13px] rounded-xl px-5 py-3 font-semibold transition-all border "
+"vehicle-detail-interest-action flex items-center justify-center gap-1.5 text-[13px] rounded-xl font-semibold transition-all border "
 + interestedBtnClasses(selected);
+btn.setAttribute("aria-pressed", selected ? "true" : "false");
 
 const labelEl =
 btn.querySelector(".vehicle-interest-label");
@@ -6923,6 +7105,84 @@ if(selected){
 
 };
 
+window.toggleVehicleInterestHelp = function(event){
+  event?.stopPropagation?.();
+  const button = document.querySelector(".vehicle-interest-help");
+  const popover = document.getElementById("vehicleInterestHelp");
+  if(!button || !popover) return;
+  const open = button.getAttribute("aria-expanded") !== "true";
+  button.setAttribute("aria-expanded", String(open));
+  popover.hidden = !open;
+};
+
+async function verifyInterestedEligibility(vehicleId,user=null){
+  if(!vehicleId) return {ok:false,reason:"vehicle_missing"};
+
+  const {data:vehicle,error:vehicleError}=await supabase
+    .from("vehicles")
+    .select("id,seller_id,seller_type")
+    .eq("id",vehicleId)
+    .maybeSingle();
+  if(vehicleError) return {ok:false,reason:"vehicle_lookup_failed",error:vehicleError};
+  if(!vehicle) return {ok:false,reason:"vehicle_missing"};
+  if(String(vehicle.seller_type || "").toLowerCase() !== "dealer"){
+    return {ok:false,reason:"not_dealership_listing",vehicle};
+  }
+  if(!vehicle.seller_id) return {ok:false,reason:"seller_missing",vehicle};
+
+  const {data:sellerProfile,error:sellerError}=await supabase
+    .from("profiles")
+    .select("account_type")
+    .eq("id",vehicle.seller_id)
+    .maybeSingle();
+  if(sellerError) return {ok:false,reason:"seller_lookup_failed",error:sellerError,vehicle};
+  if(sellerProfile?.account_type !== "dealer"){
+    return {ok:false,reason:"seller_not_dealer",vehicle};
+  }
+
+  if(user){
+    if(String(user.id) === String(vehicle.seller_id)){
+      return {ok:false,reason:"own_vehicle",vehicle};
+    }
+    let profile=null;
+    try{ profile=await getUserProfile(); }catch(error){
+      return {ok:false,reason:"requester_profile_failed",error,vehicle};
+    }
+    if(profile?.account_type !== "private"){
+      return {ok:false,reason:"requester_not_private",vehicle};
+    }
+  }
+
+  return {ok:true,vehicle};
+}
+
+function initVehicleInterestHelp(){
+  if(window.__vehicleInterestHelpHandlers){
+    document.removeEventListener("click", window.__vehicleInterestHelpHandlers.click);
+    document.removeEventListener("keydown", window.__vehicleInterestHelpHandlers.keydown);
+  }
+  const click = event => {
+    const wrap = document.querySelector(".vehicle-interest-help-wrap");
+    const button = wrap?.querySelector(".vehicle-interest-help");
+    const popover = wrap?.querySelector(".vehicle-interest-help-popover");
+    if(!wrap || !button || !popover || wrap.contains(event.target)) return;
+    button.setAttribute("aria-expanded", "false");
+    popover.hidden = true;
+  };
+  const keydown = event => {
+    if(event.key !== "Escape") return;
+    const button = document.querySelector(".vehicle-interest-help[aria-expanded='true']");
+    if(!button) return;
+    button.setAttribute("aria-expanded", "false");
+    const popover = document.getElementById("vehicleInterestHelp");
+    if(popover) popover.hidden = true;
+    button.focus();
+  };
+  window.__vehicleInterestHelpHandlers = {click,keydown};
+  document.addEventListener("click", click);
+  document.addEventListener("keydown", keydown);
+}
+
 window.updateInterestedState = async function(vehicleId){
 
 try{
@@ -6934,6 +7194,12 @@ if(!btn || !vehicleId) return;
 
 const { data:userData } =
 await supabase.auth.getUser();
+
+const eligibility=await verifyInterestedEligibility(vehicleId,userData?.user || null);
+if(!eligibility.ok){
+  btn.hidden=true;
+  return;
+}
 
 if(!userData?.user) return; /* signed out â†’ normal unselected state */
 
@@ -7014,7 +7280,22 @@ try{
 const { data:userData } =
 await supabase.auth.getUser();
 
-if(!userData?.user){
+const user=userData?.user || null;
+const eligibility=await verifyInterestedEligibility(vehicleId,user);
+if(!eligibility.ok){
+  if(eligibility.reason === "own_vehicle"){
+    toast("You cannot show interest in your own vehicle.");
+  }else if(eligibility.reason === "requester_not_private"){
+    toast("Only private accounts can show interest in a vehicle.");
+  }else if(eligibility.reason === "not_dealership_listing" || eligibility.reason === "seller_not_dealer"){
+    toast("Interested is only available for dealership vehicles.");
+  }else{
+    toast("Could not verify this dealership vehicle. Please try again.");
+  }
+  return;
+}
+
+if(!user){
 
 toast("Please sign in to show interest in this vehicle");
 
@@ -7022,13 +7303,11 @@ toast("Please sign in to show interest in this vehicle");
 try{
 sessionStorage.setItem("pendingInterest", vehicleId);
 }catch(e){}
-
-navigate("/login");
+const returnTo = rememberAuthReturn(`/vehicle?id=${encodeURIComponent(vehicleId)}&action=interest`);
+navigate(returnTo ? `/login?returnTo=${encodeURIComponent(returnTo)}` : "/login");
 return;
 
 }
-
-const user = userData.user;
 
 /* =====================================
 ALREADY SUBMITTED â€” recognise the existing
@@ -7050,29 +7329,7 @@ if(interestLookupError){
   return;
 }
 
-/* =====================================
-GET VEHICLE
-===================================== */
-
-const { data:vehicle, error:vehicleLookupError } =
-await supabase
-.from("vehicles")
-.select(`
-id,
-seller_id,
-make,
-model
-`)
-.eq("id", vehicleId)
-.maybeSingle();
-
-if(vehicleLookupError || !vehicle){
-
-console.error("Interest vehicle lookup failed:", vehicleLookupError);
-toast("Vehicle not found");
-return;
-
-}
+const vehicle=eligibility.vehicle;
 
 if(!vehicle.seller_id){
   toast("This vehicle has no seller available.");
@@ -7124,62 +7381,74 @@ try{
 profile = await getUserProfile();
 }catch(e){}
 
-const prefillName =
-profile?.name || "";
-
-const prefillSurname =
-profile?.surname || "";
-
-const prefillEmail =
-profile?.email || user.email || "";
-
-const prefillPhone =
-profile?.phone || profile?.mobile || "";
+interestSubmissionProfiles.set(flowKey,{profile,user});
 
 showModal(`
 
-<div class="modal-box space-y-3">
+<div id="interestContactModal" class="modal-box space-y-4">
 
-<h2 class="text-xl font-bold">
-Express Interest
-</h2>
+<h2 class="text-xl font-bold">Express Interest</h2>
+<p class="text-sm text-slate-500">How would you prefer the dealership to contact you?</p>
 
-<p class="text-sm text-slate-500">
-Share a few details so the dealer can contact you about this vehicle.
-</p>
-
-<div class="grid grid-cols-2 gap-2">
-<input id="iInterestName" placeholder="Name" autocomplete="given-name" class="w-full border p-2">
-<input id="iInterestSurname" placeholder="Surname" autocomplete="family-name" class="w-full border p-2">
+<div id="interestContactOptions" class="grid gap-2" role="group" aria-label="Preferred contact method">
+  <button type="button" class="interest-contact-option w-full rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-[#3B82F6]" data-contact-method="message" aria-pressed="false">
+    <span class="block font-semibold text-[#08111F]">Message through HUFA</span>
+    <span class="mt-0.5 block text-xs text-slate-500">Continue the conversation in HUFA Messages</span>
+  </button>
+  <button type="button" class="interest-contact-option w-full rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-[#3B82F6]" data-contact-method="whatsapp" aria-pressed="false">
+    <span class="block font-semibold text-[#08111F]">WhatsApp</span>
+    <span class="mt-0.5 block text-xs text-slate-500">Uses the phone number saved in your profile</span>
+  </button>
+  <button type="button" class="interest-contact-option w-full rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-[#3B82F6]" data-contact-method="email" aria-pressed="false">
+    <span class="block font-semibold text-[#08111F]">Email</span>
+    <span class="mt-0.5 block text-xs text-slate-500">Uses the email address saved in your profile</span>
+  </button>
+  <button type="button" class="interest-contact-option w-full rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-[#3B82F6]" data-contact-method="call" aria-pressed="false">
+    <span class="block font-semibold text-[#08111F]">Call</span>
+    <span class="mt-0.5 block text-xs text-slate-500">Uses the phone number saved in your profile</span>
+  </button>
 </div>
 
-<input id="iInterestEmail" type="email" placeholder="Email" autocomplete="email" class="w-full border p-2">
-<input id="iInterestPhone" type="tel" placeholder="Phone Number" autocomplete="tel" class="w-full border p-2">
-
-<textarea id="iInterestMsg" placeholder="Message / Details" class="w-full border p-2" rows="3"></textarea>
+<p id="interestContactStatus" class="min-h-5 text-sm text-slate-600" role="status" aria-live="polite">Select one option. Your saved profile details will be used.</p>
 
 <div class="flex gap-2">
-
-<button id="submitInterest"
-class="btn btn-gold w-full">
-Submit Interest
-</button>
-
-<button id="cancelInterest"
-class="btn btn-dark w-full">
-Cancel
-</button>
-
+  <button id="submitInterest" class="btn btn-gold w-full opacity-50 cursor-not-allowed" disabled>Submit Interest</button>
+  <button id="cancelInterest" class="btn btn-dark w-full">Cancel</button>
 </div>
 
 </div>
 
 `);
 
-document.getElementById("iInterestName").value = prefillName;
-document.getElementById("iInterestSurname").value = prefillSurname;
-document.getElementById("iInterestEmail").value = prefillEmail;
-document.getElementById("iInterestPhone").value = prefillPhone;
+const contactModal=document.getElementById("interestContactModal");
+const submitButton=document.getElementById("submitInterest");
+const contactStatus=document.getElementById("interestContactStatus");
+const contactOptions=[...document.querySelectorAll("#interestContactOptions [data-contact-method]")];
+contactOptions.forEach(option=>{
+  option.onclick=()=>{
+    const method=option.dataset.contactMethod || "";
+    const saved=interestSubmissionProfiles.get(flowKey) || {};
+    const preferenceError=interestContactPreferenceError(method,saved.profile,saved.user);
+    if(preferenceError){
+      if(contactStatus) contactStatus.textContent=preferenceError;
+      toast(preferenceError);
+      return;
+    }
+    if(contactModal) contactModal.dataset.selectedMethod=method;
+    contactOptions.forEach(item=>{
+      const selected=item === option;
+      item.setAttribute("aria-pressed",String(selected));
+      item.classList.toggle("border-[#005BBF]",selected);
+      item.classList.toggle("bg-blue-50",selected);
+      item.classList.toggle("border-slate-200",!selected);
+    });
+    if(contactStatus) contactStatus.textContent="Preference selected. No message, email, WhatsApp or call will be sent automatically.";
+    if(submitButton){
+      submitButton.disabled=false;
+      submitButton.classList.remove("opacity-50","cursor-not-allowed");
+    }
+  };
+});
 
 document.getElementById("submitInterest").onclick = () =>
 submitInterest(vehicleId, vehicle.seller_id);
@@ -7187,6 +7456,7 @@ submitInterest(vehicleId, vehicle.seller_id);
 document.getElementById("cancelInterest").onclick = () =>
 {
   interestSubmissionStates.delete(flowKey);
+  interestSubmissionProfiles.delete(flowKey);
   closeModal();
 };
 
@@ -7207,6 +7477,7 @@ toast("Something went wrong");
 }finally{
   if(!modalOpened && interestSubmissionStates.get(flowKey) === "opening"){
     interestSubmissionStates.delete(flowKey);
+    interestSubmissionProfiles.delete(flowKey);
   }
 }
 
@@ -7219,57 +7490,23 @@ fields, then registers the interest.
 
 window.submitInterest = async function(vehicleId, sellerId){
 
-const name =
-document.getElementById("iInterestName")?.value.trim() || "";
-
-const surname =
-document.getElementById("iInterestSurname")?.value.trim() || "";
-
-const email =
-document.getElementById("iInterestEmail")?.value.trim() || "";
-
-const phone =
-document.getElementById("iInterestPhone")?.value.trim() || "";
-
-const message =
-document.getElementById("iInterestMsg")?.value.trim() || "";
-
-/* =====================================
-VERY LIGHT VALIDATION (no layout change)
-===================================== */
-
-if(!name){
-toast("Please enter your name");
-return;
+const flowKey = interestSubmissionKey(vehicleId);
+const contactModal=document.getElementById("interestContactModal");
+const method=contactModal?.dataset.selectedMethod || "";
+const saved=interestSubmissionProfiles.get(flowKey) || {};
+const profile=saved.profile || {};
+const user=saved.user || null;
+const preferenceError=interestContactPreferenceError(method,profile,user);
+if(preferenceError){
+  toast(preferenceError);
+  return;
 }
-
-if(!surname){
-toast("Please enter your surname");
-return;
-}
-
-if(!email){
-toast("Please enter your email");
-return;
-}
-
-if(email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
-toast("Please enter a valid email address");
-return;
-}
-
-/* Full name is kept here for backward-compat with
-   the existing buyer_name column; surname and the
-   message are also sent so they can be persisted. */
-const buyerName =
-`${name} ${surname}`.trim();
 
 if(!vehicleId || !sellerId){
   toast("Could not verify this vehicle and seller. Please try again.");
   return;
 }
 
-const flowKey = interestSubmissionKey(vehicleId);
 if(interestSubmissionStates.get(flowKey) !== "open") return;
 interestSubmissionStates.set(flowKey, "submitting");
 
@@ -7293,53 +7530,58 @@ if(!vehicleCheck.ok){
 CREATE INTEREST
 ===================================== */
 
-const result =
-await createVehicleInterest({
+const {data:result,error:rpcError} = await supabase.rpc(
+  "submit_vehicle_interest",
+  {
+    p_vehicle_id: vehicleId,
+    p_preferred_contact_method: method
+  }
+);
 
-vehicleId,
-sellerId,
-
-buyerFirstName: name,
-buyerName,
-buyerEmail: email,
-buyerPhone: phone,
-
-buyerSurname: surname,
-buyerMessage: message
-
-});
-
-if(result?.error === "ALREADY_INTERESTED"){
-
-toast("You already showed interest in this vehicle");
-
-window.setInterestedBtnState(true);
-closeModal();
-interestSubmissionStates.delete(flowKey);
-return;
-
+const knownResponseCodes=[
+  "LOGIN_REQUIRED","INVALID_CONTACT_PREFERENCE","INELIGIBLE_REQUESTER",
+  "VALID_PHONE_REQUIRED","VALID_EMAIL_REQUIRED","INELIGIBLE_VEHICLE",
+  "OWN_VEHICLE_NOT_ALLOWED","ALREADY_INTERESTED"
+];
+const rpcErrorCode=knownResponseCodes.find(code=>String(rpcError?.message || "").toUpperCase().includes(code));
+const responseCode=String(result?.error || result?.code || result?.status || rpcErrorCode || "").toUpperCase();
+const responseMessages={
+  LOGIN_REQUIRED:"Please sign in to express interest.",
+  INVALID_CONTACT_PREFERENCE:"Select a valid preferred contact method.",
+  INELIGIBLE_REQUESTER:"Only private accounts can express interest as buyers.",
+  VALID_PHONE_REQUIRED:"Please update your profile with a valid phone number for this contact method.",
+  VALID_EMAIL_REQUIRED:"Please update your profile with a valid email address for this contact method.",
+  INELIGIBLE_VEHICLE:"Interest is available only for eligible dealership vehicles.",
+  OWN_VEHICLE_NOT_ALLOWED:"You cannot express interest in your own vehicle.",
+  ALREADY_INTERESTED:"You already showed interest in this vehicle"
+};
+if(responseCode && responseMessages[responseCode]){
+  if(responseCode === "ALREADY_INTERESTED"){
+    toast(responseMessages[responseCode]);
+    window.setInterestedBtnState(true);
+    closeModal();
+    interestSubmissionProfiles.delete(flowKey);
+    interestSubmissionStates.delete(flowKey);
+    return;
+  }
+  toast(responseMessages[responseCode]);
+  return;
+}
+if(rpcError || !result){
+  console.error("Vehicle interest RPC failed:",rpcError || result);
+  toast("Could not confirm your interest. Please try again.");
+  return;
 }
 
-if(result?.error){
-
-if(result.error === "ENQUIRY_WRITE_FAILED"){
-  window.setInterestedBtnState(true);
-  toast("Your interest was recorded, but its enquiry could not be saved. You can retry this form safely.");
-}else if(result.error === "ENQUIRY_LOOKUP_FAILED"){
-  window.setInterestedBtnState(true);
-  toast("Your interest was recorded, but we couldn't check for its enquiry. Please retry when the connection is stable.");
-}else if(result.error === "ENQUIRY_STATUS_UNVERIFIED"){
-  window.setInterestedBtnState(true);
-  toast("Your interest was recorded, but the enquiry status needs verification. Please retry after checking your connection.");
-}else if(result.error === "INTEREST_STATUS_UNVERIFIED"){
-  toast("We couldn't confirm whether your interest was recorded. Please retry after checking your connection.");
-}else if(result.error === "INTEREST_LOOKUP_FAILED"){
-  toast("Could not check your existing interest. Please try again.");
-}else{
+if(responseCode){
   toast("Failed to send interest");
+  return;
 }
-return;
 
+if(result.success !== true || !result.interest_id || !result.enquiry_id){
+  console.error("Vehicle interest RPC returned an unconfirmed result:",result);
+  toast("Could not confirm your interest. Please try again.");
+  return;
 }
 
 /* =====================================
@@ -7348,6 +7590,7 @@ SUCCESS â€” show a confirmation popup
 
 window.setInterestedBtnState(true);
 closeModal();
+interestSubmissionProfiles.delete(flowKey);
 
 showModal(`
 

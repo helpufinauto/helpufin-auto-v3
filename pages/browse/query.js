@@ -1,4 +1,5 @@
 import { supabase } from "../../js/api.js";
+import { applyDriveTypeFilter } from "../../js/driveType.js";
 
 /* =========================================
 BASE VEHICLE QUERY
@@ -54,13 +55,13 @@ filters.fuel_type
 
 if(filters.transmission){
 
-query =
-query.eq(
-"transmission",
-filters.transmission
-);
+  query = /^(automatic|manual)$/i.test(String(filters.transmission).trim())
+    ? query.ilike("transmission", `${String(filters.transmission).trim()}%`)
+    : query.eq("transmission", filters.transmission);
 
 }
+
+query = applyDriveTypeFilter(query, filters.drive_type ?? filters.drive);
 
 if(filters.priceMin){
 
